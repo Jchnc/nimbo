@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use nimbo_config::{SyncSettings, Transfers};
 use reqwest::header::RETRY_AFTER;
-use reqwest::{Response, StatusCode};
+use reqwest::{RequestBuilder, Response, StatusCode};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use tracing::debug;
@@ -110,6 +110,49 @@ impl DriveClient {
         self.page_size
     }
 
+    /// The retry bounds this client applies.
+    pub fn retry_policy(&self) -> RetryPolicy {
+        self.retry
+    }
+
+    /// Sleeps for the backoff of the `attempt`-th failure (1-based), at least
+    /// as long as `hint` (e.g. a `Retry-After` value).
+    ///
+    /// For callers that run their own retry loop around [`send_once`](Self::send_once).
+    pub async fn backoff(&self, attempt: u32, hint: Option<Duration>) {
+        let backoff = self.retry.backoff(attempt, self.jitter.fraction());
+        self.sleeper
+            .sleep(hint.map_or(backoff, |hint| hint.max(backoff)))
+            .await;
+    }
+
+    /// Sends a request built by `build` with the usual authentication and
+    /// retry behavior, returning the response only if its status is a success.
+    ///
+    /// `build` runs once per attempt, so it must be able to produce the same
+    /// request repeatedly (use cheaply clonable bodies such as `Bytes`).
+    pub async fn send_authorized<F>(&self, build: F) -> Result<Response, DriveError>
+    where
+        F: Fn(&reqwest::Client) -> RequestBuilder + Send + Sync,
+    {
+        self.send_with(&build).await
+    }
+
+    /// Sends a single request without an `Authorization` header and without
+    /// retries; the caller interprets every status.
+    ///
+    /// Meant for resumable-upload session URIs, which carry their own
+    /// credentials. Transport errors are returned with the URL stripped.
+    pub async fn send_once<F>(&self, build: F) -> Result<Response, DriveError>
+    where
+        F: FnOnce(&reqwest::Client) -> RequestBuilder,
+    {
+        build(&self.http)
+            .send()
+            .await
+            .map_err(|error| DriveError::Network(error.without_url()))
+    }
+
     /// Sends `request` and decodes the JSON response body.
     pub(crate) async fn execute<T: DeserializeOwned>(
         &self,
@@ -125,14 +168,22 @@ impl DriveClient {
         self.send(&request).await.map(drop)
     }
 
+    async fn send(&self, request: &ApiRequest) -> Result<Response, DriveError> {
+        self.send_with(&|http: &reqwest::Client| request.build(http))
+            .await
+    }
+
     /// Runs the attempt loop: token injection, one refresh on `401`, and
     /// backoff on retryable failures. Returns a successful response.
-    async fn send(&self, request: &ApiRequest) -> Result<Response, DriveError> {
+    async fn send_with(
+        &self,
+        build: &(dyn Fn(&reqwest::Client) -> RequestBuilder + Send + Sync),
+    ) -> Result<Response, DriveError> {
         let mut attempt = 1;
         let mut refreshed = false;
         loop {
             let token = self.auth.access_token().await?;
-            let outcome = self.attempt(request, &token).await;
+            let outcome = self.attempt(build, &token).await;
             drop(token);
 
             let (delay_hint, failure) = match outcome {
@@ -170,26 +221,25 @@ impl DriveClient {
         }
     }
 
-    async fn attempt(&self, request: &ApiRequest, token: &str) -> reqwest::Result<Response> {
-        let mut builder = self
-            .http
-            .request(request.method.clone(), request.url.clone())
-            .bearer_auth(token)
-            .query(&request.query);
-        if let Some(body) = &request.body {
-            builder = builder.json(body);
-        }
-        let response = builder.send().await;
+    async fn attempt(
+        &self,
+        build: &(dyn Fn(&reqwest::Client) -> RequestBuilder + Send + Sync),
+        token: &str,
+    ) -> reqwest::Result<Response> {
+        let request = build(&self.http).bearer_auth(token).build()?;
+        let method = request.method().clone();
+        let path = request.url().path().to_owned();
+        let response = self.http.execute(request).await;
         match &response {
             Ok(response) => debug!(
-                method = %request.method,
-                path = request.url.path(),
+                %method,
+                path,
                 status = response.status().as_u16(),
                 "Drive request"
             ),
             Err(error) => debug!(
-                method = %request.method,
-                path = request.url.path(),
+                %method,
+                path,
                 timeout = error.is_timeout(),
                 connect = error.is_connect(),
                 "Drive request failed"

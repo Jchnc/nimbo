@@ -1,6 +1,6 @@
 //! Description of one API call, replayable across retry attempts.
 
-use reqwest::Method;
+use reqwest::{Client, Method, RequestBuilder};
 use serde_json::Value;
 use url::Url;
 
@@ -38,5 +38,16 @@ impl ApiRequest {
     pub fn json(mut self, body: Value) -> Self {
         self.body = Some(body);
         self
+    }
+
+    /// Builds the HTTP request for one attempt (without authorization).
+    pub fn build(&self, http: &Client) -> RequestBuilder {
+        let builder = http
+            .request(self.method.clone(), self.url.clone())
+            .query(&self.query);
+        match &self.body {
+            Some(body) => builder.json(body),
+            None => builder,
+        }
     }
 }
