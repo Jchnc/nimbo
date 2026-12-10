@@ -144,7 +144,7 @@ mod tests {
 
     #[test]
     fn takes_the_first_two_words() {
-        assert_eq!(initials("Jhon D."), "JD");
+        assert_eq!(initials("Alex Morgan"), "AM");
         assert_eq!(initials("ana maria lopez"), "AM");
         assert_eq!(initials("Plata"), "P");
         assert_eq!(initials(""), "");

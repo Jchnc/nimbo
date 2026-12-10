@@ -28,8 +28,8 @@ pub fn db_path() -> Option<PathBuf> {
 pub fn account() -> Account {
     Account {
         id: AccountId::new("fixture"),
-        name: "Jhon D.".to_owned(),
-        email: "jhon@gmail.com".to_owned(),
+        name: "Alex Morgan".to_owned(),
+        email: "alex@example.com".to_owned(),
         avatar_url: None,
     }
 }
@@ -110,7 +110,7 @@ pub fn accounts() -> Vec<Account> {
         accounts.push(Account {
             id: AccountId::new("fixture-2"),
             name: "Ana M.".to_owned(),
-            email: "ana@gmail.com".to_owned(),
+            email: "ana@example.com".to_owned(),
             avatar_url: None,
         });
     }
@@ -119,11 +119,13 @@ pub fn accounts() -> Vec<Account> {
 
 const THEME_VAR: &str = "NIMBO_FIXTURE_THEME";
 const ACCENT_VAR: &str = "NIMBO_FIXTURE_ACCENT";
+const LANGUAGE_VAR: &str = "NIMBO_FIXTURE_LANGUAGE";
 
-/// Fixture runs can pick the theme and accent with `NIMBO_FIXTURE_THEME` and
-/// `NIMBO_FIXTURE_ACCENT` (their ids), so a screenshot of each theme needs
-/// no change to the user's settings. Only the in-memory config changes;
-/// nothing is saved unless the appearance is changed from the interface.
+/// Fixture runs can pick the theme, accent and language with
+/// `NIMBO_FIXTURE_THEME`, `NIMBO_FIXTURE_ACCENT` and `NIMBO_FIXTURE_LANGUAGE`
+/// (their ids), so a screenshot of each needs no change to the user's
+/// settings. Only the in-memory config changes; nothing is saved unless the
+/// appearance is changed from the interface.
 pub fn themed(mut config: nimbo_config::Config) -> nimbo_config::Config {
     if db_path().is_none() {
         return config;
@@ -133,6 +135,9 @@ pub fn themed(mut config: nimbo_config::Config) -> nimbo_config::Config {
     }
     if let Ok(accent) = std::env::var(ACCENT_VAR) {
         config.appearance.accent = accent;
+    }
+    if let Ok(language) = std::env::var(LANGUAGE_VAR) {
+        config.appearance.language = language;
     }
     config
 }

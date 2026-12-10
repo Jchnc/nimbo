@@ -27,6 +27,8 @@ pub fn load() -> Result<Bootstrap> {
         .context("resolving the standard directories")?;
     dirs.ensure().context("creating the app directories")?;
     let (config, config_error) = load_config(&dirs)?;
+    #[cfg(debug_assertions)]
+    let config = crate::dev_fixture::themed(config);
     let log_guard = init_logging(&dirs, config.logging.retention_days);
     if let Some(error) = config_error {
         tracing::error!(%error, "invalid configuration, using the defaults");

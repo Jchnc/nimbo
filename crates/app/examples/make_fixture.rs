@@ -5,8 +5,8 @@
 //! NIMBO_FIXTURE_DB=target/fixture/cache.db cargo run -p nimbo
 //! ```
 //!
-//! The tree follows the design mockup (My Drive > Proyectos > Juegos) and
-//! adds a folder, "Archivo grande", with 50 000 files to check scrolling.
+//! The tree follows the design mockup (My Drive > Projects > Games) and
+//! adds a folder, "Large archive", with 50 000 files to check scrolling.
 
 use std::path::PathBuf;
 
@@ -56,7 +56,7 @@ fn folder(id: &str, name: &str, parent: &str, modified: Timestamp) -> FileEntry 
     entry.parent_id = Some(FileId::new(parent));
     entry.modified_time = modified;
     entry.owned_by_me = true;
-    entry.owner_name = Some("Jhon D.".to_owned());
+    entry.owner_name = Some("Alex Morgan".to_owned());
     entry
 }
 
@@ -73,7 +73,7 @@ fn file(
     entry.size = Some(size);
     entry.modified_time = modified;
     entry.owned_by_me = true;
-    entry.owner_name = Some("Jhon D.".to_owned());
+    entry.owner_name = Some("Alex Morgan".to_owned());
     entry.md5 = Some(format!(
         "{:08x}c41d8cd98f00b204e9800998ecf8427e",
         size as u32
@@ -86,22 +86,17 @@ fn mockup_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
     let mut entries = vec![
         folder("assets", "Assets", ROOT, clock.today(10, 24)?),
         folder("builds", "Builds", ROOT, clock.days_ago(1, 21)?),
-        folder("projects", "Proyectos", ROOT, clock.days_ago(3, 9)?),
-        folder("games", "Juegos", "projects", clock.today(10, 24)?),
-        folder(
-            "portfolio",
-            "Portafolio",
-            "projects",
-            clock.days_ago(9, 17)?,
-        ),
-        folder("backups", "Respaldos VPS", ROOT, clock.days_ago(30, 3)?),
-        folder("big", "Archivo grande", ROOT, clock.days_ago(2, 12)?),
-        folder("types", "Muestrario", ROOT, clock.days_ago(1, 9)?),
+        folder("projects", "Projects", ROOT, clock.days_ago(3, 9)?),
+        folder("games", "Games", "projects", clock.today(10, 24)?),
+        folder("portfolio", "Portfolio", "projects", clock.days_ago(9, 17)?),
+        folder("backups", "Server backups", ROOT, clock.days_ago(30, 3)?),
+        folder("big", "Large archive", ROOT, clock.days_ago(2, 12)?),
+        folder("types", "File types", ROOT, clock.days_ago(1, 9)?),
         folder("g-assets", "Assets", "games", clock.today(10, 24)?),
         folder("g-builds", "Builds", "games", clock.days_ago(1, 21)?),
         folder(
             "g-shared",
-            "Compartido con Sofi",
+            "Shared with Sofia",
             "games",
             clock.days_ago(8, 15)?,
         ),
@@ -120,7 +115,7 @@ fn mockup_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
             clock.today(19, 40)?,
         ),
         (
-            "portada-steam.png",
+            "cover-art.png",
             "image/png",
             3 * MB + MB / 10,
             clock.today(19, 38)?,
@@ -150,7 +145,7 @@ fn mockup_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
             clock.days_ago(20, 11)?,
         ),
         (
-            "notas-diseño.md",
+            "design-notes.md",
             "text/markdown",
             12 * 1024,
             clock.days_ago(21, 8)?,
@@ -171,7 +166,7 @@ fn mockup_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
     }
     let mut roadmap = file(
         "doc-1",
-        "Plan de lanzamiento",
+        "Launch plan",
         "application/vnd.google-apps.document",
         "projects",
         0,
@@ -182,7 +177,7 @@ fn mockup_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
     entries.push(roadmap);
     let mut shared = file(
         "shared-1",
-        "Presupuesto compartido.pdf",
+        "Shared budget.pdf",
         "application/pdf",
         "g-shared",
         GB / 50,
@@ -190,11 +185,11 @@ fn mockup_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
     );
     shared.shared = true;
     shared.owned_by_me = false;
-    shared.owner_name = Some("Sofía R.".to_owned());
+    shared.owner_name = Some("Sofia R.".to_owned());
     entries.push(shared);
     let mut trashed = file(
         "trash-1",
-        "borrador-viejo.txt",
+        "old-draft.txt",
         "text/plain",
         "games",
         4 * 1024,
@@ -211,12 +206,12 @@ fn big_folder(clock: &Clock) -> Result<Vec<FileEntry>> {
     const KINDS: [(&str, &str, &str); 8] = [
         ("Render", "png", "image/png"),
         ("Clip", "mp4", "video/mp4"),
-        ("Informe", "pdf", "application/pdf"),
-        ("Respaldo", "zip", "application/zip"),
-        ("Pista", "mp3", "audio/mpeg"),
-        ("Notas", "txt", "text/plain"),
-        ("Captura", "jpg", "image/jpeg"),
-        ("Datos", "csv", "text/csv"),
+        ("Report", "pdf", "application/pdf"),
+        ("Backup", "zip", "application/zip"),
+        ("Track", "mp3", "audio/mpeg"),
+        ("Notes", "txt", "text/plain"),
+        ("Screenshot", "jpg", "image/jpeg"),
+        ("Data", "csv", "text/csv"),
     ];
     let base = clock.now.timestamp();
     (0..BIG_FOLDER_FILES)
@@ -243,7 +238,7 @@ fn duplicate_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
     let copies = [
         (
             "dup-0",
-            "gameplay-demo (copia).mp4",
+            "gameplay-demo (copy).mp4",
             "video/mp4",
             "backups",
             2_458 * MB,
@@ -251,7 +246,7 @@ fn duplicate_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
         ),
         (
             "dup-1",
-            "gameplay-demo-viejo.mp4",
+            "gameplay-demo-old.mp4",
             "video/mp4",
             "g-builds",
             2_458 * MB,
@@ -275,7 +270,7 @@ fn duplicate_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
         ),
         (
             "dup-4",
-            "soundtrack (copia).flac",
+            "soundtrack (copy).flac",
             "audio/flac",
             "portfolio",
             486 * MB,
@@ -283,7 +278,7 @@ fn duplicate_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
         ),
         (
             "dup-5",
-            "portada-steam copia.png",
+            "cover-art copy.png",
             "image/png",
             "assets",
             3 * MB + MB / 10,
@@ -334,33 +329,30 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// One file per icon type, a shared folder and shortcuts, in "Muestrario".
+/// One file per icon type, a shared folder and shortcuts, in "File types".
 fn type_samples(clock: &Clock) -> Result<Vec<FileEntry>> {
     const OCTET: &str = "application/octet-stream";
     const SAMPLES: [(&str, &str); 22] = [
-        ("Archivo comprimido.zip", "application/zip"),
-        ("Entrevista.mp4", "video/mp4"),
-        ("Banda sonora.mp3", "audio/mpeg"),
-        ("Fotografía.jpg", "image/jpeg"),
-        ("Contrato.pdf", "application/pdf"),
-        ("Informe.docx", OCTET),
-        (
-            "Plan de lanzamiento",
-            "application/vnd.google-apps.document",
-        ),
-        ("Notas.md", "text/markdown"),
-        ("Presupuesto.xlsx", OCTET),
-        ("Ventas", "application/vnd.google-apps.spreadsheet"),
+        ("Archive.zip", "application/zip"),
+        ("Interview.mp4", "video/mp4"),
+        ("Soundtrack.mp3", "audio/mpeg"),
+        ("Photo.jpg", "image/jpeg"),
+        ("Contract.pdf", "application/pdf"),
+        ("Report.docx", OCTET),
+        ("Launch plan", "application/vnd.google-apps.document"),
+        ("Notes.md", "text/markdown"),
+        ("Budget.xlsx", OCTET),
+        ("Sales", "application/vnd.google-apps.spreadsheet"),
         ("Pitch.pptx", OCTET),
-        ("Presentación", "application/vnd.google-apps.presentation"),
+        ("Presentation", "application/vnd.google-apps.presentation"),
         ("main.rs", OCTET),
         ("config.toml", OCTET),
-        ("Instalador.exe", "application/x-msdownload"),
+        ("Installer.exe", "application/x-msdownload"),
         ("Geist-Regular.ttf", "font/ttf"),
-        ("Portada.psd", OCTET),
-        ("Prototipo.fig", OCTET),
-        ("Escena.blend", OCTET),
-        ("Datos.bin", OCTET),
+        ("Cover.psd", OCTET),
+        ("Prototype.fig", OCTET),
+        ("Scene.blend", OCTET),
+        ("Data.bin", OCTET),
         ("Dibujo", "application/vnd.google-apps.drawing"),
         ("Formulario", "application/vnd.google-apps.form"),
     ];
@@ -379,16 +371,16 @@ fn type_samples(clock: &Clock) -> Result<Vec<FileEntry>> {
             )
         })
         .collect();
-    let mut shared = folder("type-shared", "Carpeta compartida", "types", modified);
+    let mut shared = folder("type-shared", "Shared folder", "types", modified);
     shared.shared = true;
     entries.push(shared);
     for (index, (name, mime)) in [
-        ("Acceso directo a Contrato", "application/pdf"),
+        ("Shortcut to Contract", "application/pdf"),
         (
-            "Acceso directo a Ventas",
+            "Shortcut to Sales",
             "application/vnd.google-apps.spreadsheet",
         ),
-        ("Acceso directo a Assets", FOLDER_MIME),
+        ("Shortcut to Assets", FOLDER_MIME),
     ]
     .into_iter()
     .enumerate()
