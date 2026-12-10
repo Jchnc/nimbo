@@ -10,6 +10,7 @@
 //! so the result of a superseded one is discarded. Nothing in this module
 //! touches the disk or the network on the UI thread.
 
+mod actions;
 mod load;
 mod select;
 mod sync;
@@ -30,6 +31,7 @@ use crate::snapshot::{SidebarFolder, Snapshot};
 use crate::state::{FolderNode, ShellState, Storage, view_title_key};
 use crate::theme::EnvExt;
 
+pub use actions::{Toast, ToastKind};
 pub use select::SelectionInfo;
 
 /// Notifications for views that keep state of their own.
@@ -119,6 +121,13 @@ pub struct DriveModel {
     last_progress_reload: Option<std::time::Instant>,
     /// Forwards sync events; dropping it stops the forwarding.
     pump: Option<Task<()>>,
+    /// The notice about an action, and the timer that dismisses it.
+    toast: Option<Toast>,
+    toast_timer: Option<Task<()>>,
+    /// The entry whose name is edited in its row.
+    renaming: Option<FileId>,
+    /// Numbers rows that exist only until Drive answers.
+    sequence: u64,
 }
 
 impl EventEmitter<DriveEvent> for DriveModel {}
@@ -159,6 +168,10 @@ impl DriveModel {
             session: 0,
             last_progress_reload: None,
             pump: None,
+            toast: None,
+            toast_timer: None,
+            renaming: None,
+            sequence: 0,
         }
     }
 
@@ -218,6 +231,9 @@ impl DriveModel {
         self.registry.clear();
         self.fetching = None;
         self.fetched.clear();
+        self.renaming = None;
+        self.toast = None;
+        self.toast_timer = None;
     }
 
     // --- What is shown -----------------------------------------------------
@@ -390,6 +406,7 @@ impl DriveModel {
 
     /// Common tail of every move: a fresh start in the (new) current view.
     fn arrived(&mut self, cx: &mut Context<Self>) {
+        self.renaming = None;
         self.filter = FileFilter::All;
         self.search.clear();
         self.everywhere = None;

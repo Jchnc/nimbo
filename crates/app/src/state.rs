@@ -2,7 +2,7 @@
 //! open, and the location the rest of the shell refers to. Drive data lives
 //! in [`crate::drive_model::DriveModel`]; this model owns no I/O.
 
-use gpui_kit::Context;
+use gpui_kit::{Context, Pixels, Point};
 use nimbo_core::{FileId, View};
 
 /// Which top-level screen the window shows.
@@ -26,6 +26,8 @@ pub enum Popover {
     Account,
     Appearance,
     Transfers,
+    /// The menu of a row, at the point that was right-clicked.
+    Context,
 }
 
 /// The open folder, as other parts of the shell need to name it.
@@ -60,6 +62,30 @@ pub enum Dialog {
         email: String,
     },
     SignInFailed(SignInFailure),
+    /// Renames one entry; `name` is its current name.
+    Rename {
+        id: FileId,
+        name: String,
+    },
+    /// Picks the folder `ids` move to.
+    Move {
+        ids: Vec<FileId>,
+    },
+    /// Shares one entry; `name` is shown in the title.
+    Share {
+        id: FileId,
+        name: String,
+    },
+    /// Asks for the name of a new folder in the current folder.
+    NewFolder,
+    /// Confirms deleting `ids` forever; `name` is the first one's name, for
+    /// the single-entry wording.
+    ConfirmDelete {
+        ids: Vec<FileId>,
+        name: String,
+    },
+    /// Confirms emptying the whole trash.
+    ConfirmEmptyTrash,
 }
 
 #[derive(Debug)]
@@ -70,6 +96,7 @@ pub struct ShellState {
     folder: Option<FolderNode>,
     details_open: bool,
     dialog: Option<Dialog>,
+    context_at: Point<Pixels>,
 }
 
 impl ShellState {
@@ -81,6 +108,7 @@ impl ShellState {
             folder: None,
             details_open,
             dialog: None,
+            context_at: Point::default(),
         }
     }
 
@@ -96,6 +124,18 @@ impl ShellState {
         self.dialog = Some(dialog);
         self.popover = None;
         cx.notify();
+    }
+
+    /// Opens the context menu at `position`, in window coordinates.
+    pub fn open_context_menu(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
+        self.context_at = position;
+        self.popover = Some(Popover::Context);
+        cx.notify();
+    }
+
+    /// Where the context menu was opened.
+    pub fn context_position(&self) -> Point<Pixels> {
+        self.context_at
     }
 
     pub fn close_dialog(&mut self, cx: &mut Context<Self>) {

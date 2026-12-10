@@ -16,7 +16,11 @@ actions!(
         Refresh,
         SelectAll,
         OpenItem,
-        GoUp
+        GoUp,
+        NewFolder,
+        RenameItem,
+        TrashItems,
+        DeleteForever
     ]
 );
 
@@ -69,6 +73,10 @@ fn action_named(name: &str) -> Option<Box<dyn Action>> {
         "select_all" => Box::new(SelectAll),
         "open" => Box::new(OpenItem),
         "go_up" => Box::new(GoUp),
+        "new_folder" => Box::new(NewFolder),
+        "rename" => Box::new(RenameItem),
+        "trash" => Box::new(TrashItems),
+        "delete_permanently" => Box::new(DeleteForever),
         _ => return None,
     })
 }

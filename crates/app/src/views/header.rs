@@ -3,7 +3,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Entity, FontWeight, IntoElement, Window, deferred, div, relative,
 };
-use nimbo_core::FileFilter;
+use nimbo_core::{FileFilter, View};
 use nimbo_platform::shortcut_label;
 
 use super::close_on_outside_press;
@@ -14,7 +14,7 @@ use crate::drive_model::{Crumb, DriveEvent, DriveModel, Label};
 use crate::state::{Popover, ShellState};
 use crate::theme::{Env, EnvExt};
 use crate::transfers_model::TransfersModel;
-use crate::ui::components::{CountBadge, FilterDot, Icon, IconButton, Kbd};
+use crate::ui::components::{Button, CountBadge, FilterDot, Icon, IconButton, Kbd};
 use crate::ui::metrics;
 
 const FOCUS_SEARCH_ACTION: &str = "focus_search";
@@ -233,6 +233,22 @@ impl Header {
         })
     }
 
+    /// "Empty trash", shown while the trash view has something in it.
+    fn empty_trash_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let drive = self.drive.read(cx);
+        if *drive.view() != View::Trash || drive.total() == 0 {
+            return None;
+        }
+        let drive = self.drive.clone();
+        Some(
+            Button::outline("empty-trash", cx.env().t("header.empty_trash"))
+                .icon(IconName::Trash, metrics::ICON_STROKE)
+                .on_click(move |_, _, cx| {
+                    drive.update(cx, |drive, cx| drive.request_empty_trash(cx))
+                }),
+        )
+    }
+
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let filtered = self.drive.read(cx).filter() != FileFilter::All;
         let state = self.shell.read(cx);
@@ -305,6 +321,7 @@ impl Render for Header {
             .child(self.history_buttons(cx))
             .child(self.location(cx))
             .child(div().flex_1())
+            .children(self.empty_trash_button(cx))
             .child(self.search_box(cx.env()))
             .child(self.controls(cx))
             .child(WindowControls);

@@ -45,6 +45,7 @@ details = "Panel de detalles"
 transfers = "Transferencias"
 grid_view = "Vista de cuadrícula"
 list_view = "Vista de lista"
+empty_trash = "Vaciar papelera"
 
 [window]
 minimize = "Minimizar"
@@ -132,6 +133,15 @@ share = "Compartir"
 rename = "Renombrar"
 trash = "Papelera"
 clear = "Quitar selección"
+restore = "Restaurar"
+delete_permanently = "Eliminar definitivamente"
+
+[toast]
+action_failed = "Se revirtió el cambio: {reason}"
+trash_emptied = "Papelera vaciada"
+shared_link = "Cualquiera con el enlace ya puede abrirlo"
+shared_person = "Invitación enviada"
+folders_not_downloaded = "Las carpetas no se pueden descargar"
 
 [context_menu]
 open = "Abrir"
@@ -251,6 +261,7 @@ title = "Compartir"
 anyone_with_link = "Cualquiera con el enlace"
 restricted = "Restringido"
 viewer = "Lector"
+commenter = "Comentarista"
 editor = "Editor"
 invite_label = "Invitar por correo"
 invite_placeholder = "correo@ejemplo.com"

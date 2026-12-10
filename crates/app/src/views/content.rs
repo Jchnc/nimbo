@@ -22,13 +22,14 @@ impl Content {
     pub fn new(
         shell: Entity<ShellState>,
         drive: Entity<DriveModel>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&shell, |_, _, cx| cx.notify()).detach();
         cx.observe(&drive, |_, _, cx| cx.notify()).detach();
         cx.observe(&TransfersModel::global(cx), |_, _, cx| cx.notify())
             .detach();
-        let table = cx.new(|cx| FileTable::new(drive.clone(), cx));
+        let table = cx.new(|cx| FileTable::new(shell.clone(), drive.clone(), window, cx));
         Self {
             shell,
             drive,

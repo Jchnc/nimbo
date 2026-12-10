@@ -9,7 +9,9 @@ use gpui_kit::{
 use nimbo_platform::Os;
 
 use crate::accounts::AccountsModel;
-use crate::actions::{self, Dismiss, FocusSearch, GoBack, GoForward, Refresh, ToggleDetails};
+use crate::actions::{
+    self, Dismiss, FocusSearch, GoBack, GoForward, NewFolder, Refresh, ToggleDetails,
+};
 use crate::assets::{self, Assets};
 use crate::bootstrap::{self, Bootstrap};
 use crate::drive_model::DriveModel;
@@ -19,7 +21,7 @@ use crate::state::{Screen, ShellState};
 use crate::theme::{self, Env, EnvExt};
 use crate::transfers_model::TransfersModel;
 use crate::ui::metrics;
-use crate::views::{Content, Header, Sidebar, Welcome, dialog_layer, resize_borders};
+use crate::views::{Content, DialogHost, Header, Sidebar, Welcome, resize_borders};
 
 /// Starts the application and blocks until the last window closes.
 pub fn run() -> Result<()> {
@@ -91,7 +93,7 @@ struct Shell {
     header: Entity<Header>,
     content: Entity<Content>,
     welcome: Entity<Welcome>,
-    accounts: Entity<AccountsModel>,
+    dialogs: Entity<DialogHost>,
     drive: Entity<DriveModel>,
     _session: Entity<Session>,
     focus: FocusHandle,
@@ -119,9 +121,10 @@ impl Shell {
         Self {
             sidebar: cx.new(|cx| Sidebar::new(shell.clone(), accounts.clone(), drive.clone(), cx)),
             header: cx.new(|cx| Header::new(shell.clone(), drive.clone(), window, cx)),
-            content: cx.new(|cx| Content::new(shell.clone(), drive.clone(), cx)),
+            content: cx.new(|cx| Content::new(shell.clone(), drive.clone(), window, cx)),
             welcome: cx.new(|cx| Welcome::new(shell.clone(), accounts.clone(), window, cx)),
-            accounts,
+            dialogs: cx
+                .new(|cx| DialogHost::new(shell.clone(), accounts.clone(), drive.clone(), cx)),
             drive,
             _session: session,
             shell,
@@ -137,7 +140,7 @@ impl Render for Shell {
         div()
             .key_context("Shell")
             .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
+            .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
                 let closed = this.shell.update(cx, |shell, cx| {
                     if shell.dialog().is_some() {
                         shell.close_dialog(cx);
@@ -150,11 +153,23 @@ impl Render for Shell {
                     }
                 });
                 if !closed {
-                    this.drive.update(cx, |drive, cx| {
-                        drive.clear_selection(cx);
-                    });
+                    let cancelled = this.drive.update(cx, |drive, cx| drive.cancel_rename(cx));
+                    if cancelled {
+                        let list = this.content.read(cx).list_focus(cx);
+                        window.focus(&list, cx);
+                    } else {
+                        this.drive.update(cx, |drive, cx| {
+                            drive.clear_selection(cx);
+                        });
+                    }
                 }
                 TransfersModel::global(cx).update(cx, |model, cx| model.dismiss_drag(cx));
+            }))
+            .on_action(cx.listener(|this, _: &NewFolder, _, cx| {
+                if this.shell.read(cx).screen() == Screen::Ready {
+                    this.drive
+                        .update(cx, |drive, cx| drive.request_new_folder(cx));
+                }
             }))
             .on_action(cx.listener(|this, _: &ToggleDetails, _, cx| {
                 this.shell.update(cx, |shell, cx| shell.toggle_details(cx));
@@ -221,7 +236,7 @@ impl Render for Shell {
                     root.child(self.welcome.clone())
                 }
             })
-            .children(dialog_layer(&self.shell, &self.accounts, cx))
+            .child(self.dialogs.clone())
             .children(resize_borders())
     }
 }

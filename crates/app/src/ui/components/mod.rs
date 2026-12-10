@@ -9,6 +9,8 @@ mod icon;
 mod icon_button;
 mod kbd;
 mod menu;
+mod segmented;
+mod text_field;
 
 pub use avatar::Avatar;
 pub use badge::{CountBadge, FilterDot};
@@ -19,6 +21,8 @@ pub use icon::Icon;
 pub use icon_button::IconButton;
 pub use kbd::Kbd;
 pub use menu::{Menu, MenuItem, MenuSeparator, MenuTitle};
+pub use segmented::Segmented;
+pub use text_field::TextField;
 
 use std::rc::Rc;
 

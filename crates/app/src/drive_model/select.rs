@@ -81,7 +81,7 @@ impl DriveModel {
         self.open(&entry, cx);
     }
 
-    fn open(&mut self, entry: &FileEntry, cx: &mut Context<Self>) {
+    pub(super) fn open(&mut self, entry: &FileEntry, cx: &mut Context<Self>) {
         if entry.is_folder() {
             self.navigate(View::Folder(open_target(entry)), cx);
         } else if let Some(url) = entry.web_view_link.clone() {

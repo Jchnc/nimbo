@@ -3,7 +3,7 @@ use gpui_kit::{
     AnyElement, Context, Entity, FontWeight, MouseButton, Pixels, SharedString, Window, deferred,
     div, px, relative,
 };
-use nimbo_core::View;
+use nimbo_core::{FileId, View};
 use nimbo_platform::Os;
 
 use super::account_menu::AccountMenu;
@@ -13,6 +13,7 @@ use super::transfers::choose_and_upload;
 use super::window_controls::drag_region;
 use crate::accounts::AccountsModel;
 use crate::assets::IconName;
+use crate::dragging::{DraggedEntries, sidebar_ancestors};
 use crate::drive_model::DriveModel;
 use crate::format::storage_usage;
 use crate::state::{Popover, ShellState, view_title_key};
@@ -102,7 +103,11 @@ impl Sidebar {
             .child(
                 IconButton::new("new-folder", IconName::FolderPlus)
                     .stroke(metrics::ICON_STROKE)
-                    .bordered(),
+                    .bordered()
+                    .on_click({
+                        let drive = self.drive.clone();
+                        move |_, _, cx| drive.update(cx, |drive, cx| drive.request_new_folder(cx))
+                    }),
             )
     }
 
@@ -114,7 +119,7 @@ impl Sidebar {
         view: View,
         indent: Option<Pixels>,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
         let colors = cx.env().colors().clone();
         let active = *self.drive.read(cx).view() == view;
         div()
@@ -178,12 +183,20 @@ impl Sidebar {
 
     fn folder_items(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let folders = self.drive.read(cx).sidebar().to_vec();
-        folders
-            .into_iter()
-            .map(|folder| {
+        let colors = cx.env().colors().clone();
+        (0..folders.len())
+            .map(|index| {
+                let ancestors: Vec<FileId> = sidebar_ancestors(&folders, index)
+                    .into_iter()
+                    .cloned()
+                    .collect();
+                let folder = folders[index].clone();
+                let target = folder.id.clone();
                 let indent = (folder.depth > 0).then(|| {
                     metrics::NAV_INDENT_FIRST + metrics::NAV_INDENT_STEP * (folder.depth - 1) as f32
                 });
+                let (drive, to) = (self.drive.clone(), target.clone());
+                let (soft, outline) = (colors.accent_soft, colors.accent_border);
                 self.nav_item(
                     format!("folder-{}", folder.id),
                     IconName::Folder,
@@ -192,6 +205,22 @@ impl Sidebar {
                     indent,
                     cx,
                 )
+                .can_drop(move |value, _, _| {
+                    value
+                        .downcast_ref::<DraggedEntries>()
+                        .is_some_and(|dragged| {
+                            let above: Vec<&FileId> = ancestors.iter().collect();
+                            dragged.may_drop_on(&target, &above)
+                        })
+                })
+                .drag_over::<DraggedEntries>(move |style, _, _, _| {
+                    style.bg(soft).border_1().border_color(outline)
+                })
+                .on_drop::<DraggedEntries>(move |dragged, _, cx| {
+                    drive.update(cx, |drive, cx| {
+                        drive.move_to(dragged.ids.clone(), to.clone(), cx);
+                    });
+                })
                 .into_any_element()
             })
             .collect()

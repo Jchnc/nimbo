@@ -45,6 +45,7 @@ details = "Details panel"
 transfers = "Transfers"
 grid_view = "Grid view"
 list_view = "List view"
+empty_trash = "Empty trash"
 
 [window]
 minimize = "Minimize"
@@ -132,6 +133,15 @@ share = "Share"
 rename = "Rename"
 trash = "Trash"
 clear = "Clear selection"
+restore = "Restore"
+delete_permanently = "Delete permanently"
+
+[toast]
+action_failed = "The change was reverted: {reason}"
+trash_emptied = "Trash emptied"
+shared_link = "Anyone with the link can now open it"
+shared_person = "Invitation sent"
+folders_not_downloaded = "Folders cannot be downloaded"
 
 [context_menu]
 open = "Open"
@@ -251,6 +261,7 @@ title = "Share"
 anyone_with_link = "Anyone with the link"
 restricted = "Restricted"
 viewer = "Viewer"
+commenter = "Commenter"
 editor = "Editor"
 invite_label = "Invite by email"
 invite_placeholder = "email@example.com"

@@ -2,15 +2,24 @@
 
 mod account_menu;
 mod appearance;
+mod confirm_dialog;
 mod content;
+mod context_menu;
 mod details;
 mod dialog;
+mod drag_preview;
 mod drop_overlay;
 mod empty_state;
 mod file_row;
 mod file_table;
 mod header;
 mod menus;
+mod move_dialog;
+mod name_dialog;
+mod new_folder_dialog;
+mod rename_dialog;
+mod selection_bar;
+mod share_dialog;
 mod sidebar;
 mod skeleton;
 mod toast;
@@ -19,7 +28,7 @@ mod welcome;
 mod window_controls;
 
 pub use content::Content;
-pub use dialog::dialog_layer;
+pub use dialog::DialogHost;
 pub use header::Header;
 pub use sidebar::Sidebar;
 pub use welcome::Welcome;

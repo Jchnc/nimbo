@@ -7,9 +7,12 @@ mod app;
 mod assets;
 mod avatars;
 mod bootstrap;
+mod commands;
 #[cfg(debug_assertions)]
 mod dev_fixture;
+mod dragging;
 mod drive_model;
+mod folder_tree;
 mod format;
 mod listing;
 mod navigation;

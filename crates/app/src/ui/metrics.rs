@@ -208,6 +208,24 @@ pub const DIALOG_WIDTH: Pixels = px(420.);
 pub const DIALOG_PADDING: Pixels = px(20.);
 pub const DIALOG_GAP: Pixels = px(10.);
 pub const DIALOG_ACTIONS_MARGIN_TOP: Pixels = px(8.);
+pub const DIALOG_ACTIONS_GAP: Pixels = px(8.);
+pub const DIALOG_SECTION_GAP: Pixels = px(6.);
+pub const FIELD_HEIGHT: Pixels = px(34.);
+pub const FIELD_PADDING_X: Pixels = px(10.);
+pub const FOCUS_RING_WIDTH: Pixels = px(2.);
+pub const SEGMENT_HEIGHT: Pixels = px(28.);
+pub const SEGMENT_PADDING_X: Pixels = px(10.);
+pub const SEGMENT_PADDING: Pixels = px(2.);
+pub const SEGMENT_RADIUS: Pixels = px(6.);
+pub const SHARE_ROW_GAP: Pixels = px(10.);
+pub const SHARE_ICON_SIZE: Pixels = px(32.);
+pub const TREE_HEIGHT: Pixels = px(264.);
+pub const TREE_ROW_HEIGHT: Pixels = px(30.);
+pub const TREE_INDENT: Pixels = px(16.);
+pub const TREE_PADDING: Pixels = px(5.);
+pub const TREE_CHEVRON_SIZE: Pixels = px(18.);
+pub const TREE_CHEVRON_ICON_SIZE: Pixels = px(12.);
+pub const TREE_ROW_GAP: Pixels = px(6.);
 
 // Transfers popover
 pub const TRANSFERS_TOP: Pixels = px(12.);
@@ -289,3 +307,31 @@ pub const TOAST_RADIUS: Pixels = px(10.);
 pub const TOAST_MAX_WIDTH: Pixels = px(440.);
 pub const ICON_SIZE_TOAST: Pixels = px(16.);
 pub const ICON_SIZE_DETAILS_MULTI: Pixels = px(34.);
+
+// Floating selection bar
+pub const SELECTION_BAR_BOTTOM: Pixels = px(18.);
+pub const SELECTION_BAR_HEIGHT: Pixels = px(44.);
+pub const SELECTION_BAR_PADDING_LEFT: Pixels = px(14.);
+pub const SELECTION_BAR_PADDING_RIGHT: Pixels = px(6.);
+pub const SELECTION_BAR_RADIUS: Pixels = px(11.);
+pub const SELECTION_BAR_GAP: Pixels = px(2.);
+pub const SELECTION_BAR_LABEL_MARGIN_RIGHT: Pixels = px(10.);
+pub const SELECTION_BUTTON_HEIGHT: Pixels = px(32.);
+pub const SELECTION_BUTTON_PADDING_X: Pixels = px(10.);
+pub const SELECTION_BUTTON_RADIUS: Pixels = px(7.);
+pub const SELECTION_BUTTON_GAP: Pixels = px(6.);
+pub const SELECTION_SEPARATOR_HEIGHT: Pixels = px(20.);
+pub const SELECTION_SEPARATOR_MARGIN_X: Pixels = px(4.);
+
+// Context menu, inline rename and drag preview
+/// Distance the context menu keeps from the window edges.
+pub const CONTEXT_MENU_MARGIN: Pixels = px(8.);
+pub const RENAME_INPUT_HEIGHT: Pixels = px(28.);
+pub const RENAME_INPUT_PADDING_X: Pixels = px(8.);
+pub const DRAG_PREVIEW_PADDING_X: Pixels = px(12.);
+pub const DRAG_PREVIEW_PADDING_Y: Pixels = px(6.);
+pub const DRAG_PREVIEW_MAX_WIDTH: Pixels = px(260.);
+/// Offset of the drag preview from the cursor.
+pub const DRAG_PREVIEW_OFFSET: Pixels = px(12.);
+/// Bottom of the notice an action leaves, clear of the selection bar.
+pub const TOAST_ACTION_BOTTOM: Pixels = px(72.);
