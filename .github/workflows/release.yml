@@ -37,6 +37,19 @@ jobs:
           }
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # The release notes are this version's section of the changelog.
+      - name: Extract release notes
+        shell: pwsh
+        run: |
+          $lines = Get-Content CHANGELOG.md -Encoding utf8
+          $heading = $lines | Select-String -Pattern "^## \[$([regex]::Escape($env:VERSION))\]" | Select-Object -First 1
+          if (-not $heading) { throw "CHANGELOG.md has no section for $env:VERSION" }
+          $notes = foreach ($line in $lines[$heading.LineNumber..($lines.Count - 1)]) {
+            if ($line -match '^## ') { break }
+            $line
+          }
+          ($notes -join "`n").Trim() | Out-File -FilePath release-notes.md -Encoding utf8
+
       # Strawberry Perl ships with the runner; NASM gives the vendored OpenSSL
       # its AES-NI code, which keeps the encrypted cache fast.
       - name: Install NASM
@@ -72,4 +85,5 @@ jobs:
             nimbo-${{ env.VERSION }}-windows-x64.zip
             target/dist/nimbo-${{ env.VERSION }}-windows-x64.msi
             target/dist/nimbo-${{ env.VERSION }}-windows-x64.msi.sha256
-          generate_release_notes: true
+          name: Nimbo ${{ env.VERSION }}
+          body_path: release-notes.md
