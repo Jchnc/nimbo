@@ -47,8 +47,12 @@ icons! {
     Check => "check",
     ChevronLeft => "chevron-left",
     ChevronRight => "chevron-right",
+    CircleAlert => "circle-alert",
+    CircleCheck => "circle-check",
     Clock => "clock",
     Cloud => "cloud",
+    CloudUpload => "cloud-upload",
+    File => "file",
     Folder => "folder",
     FolderPlus => "folder-plus",
     Funnel => "funnel",
@@ -57,6 +61,9 @@ icons! {
     LogOut => "log-out",
     Palette => "palette",
     PanelRight => "panel-right",
+    Pause => "pause",
+    Play => "play",
+    RotateCcw => "rotate-ccw",
     Search => "search",
     Star => "star",
     Trash => "trash-2",
@@ -67,6 +74,7 @@ icons! {
     WindowMaximize => "window-maximize",
     WindowMinimize => "window-minimize",
     WindowRestore => "window-restore",
+    X => "x",
 }
 
 /// How an icon file is rendered. Encoded into the asset path so [`Assets`]

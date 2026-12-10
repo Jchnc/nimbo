@@ -30,7 +30,7 @@ impl Global for Services {}
 impl Services {
     pub fn new(env: &Env) -> Result<Self> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
+            .worker_threads(env.config.runtime.worker_threads as usize)
             .thread_name("nimbo-io")
             .enable_all()
             .build()

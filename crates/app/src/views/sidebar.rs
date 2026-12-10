@@ -9,9 +9,11 @@ use nimbo_platform::Os;
 use super::account_menu::AccountMenu;
 use super::appearance::AppearancePopover;
 use super::close_on_outside_press;
+use super::transfers::choose_and_upload;
 use super::window_controls::drag_region;
 use crate::accounts::AccountsModel;
 use crate::assets::IconName;
+use crate::drive_model::DriveModel;
 use crate::format::storage_usage;
 use crate::state::{Popover, ShellState, view_title_key};
 use crate::theme::{Colors, Env, EnvExt};
@@ -22,17 +24,24 @@ use crate::ui::metrics;
 pub struct Sidebar {
     shell: Entity<ShellState>,
     accounts: Entity<AccountsModel>,
+    drive: Entity<DriveModel>,
 }
 
 impl Sidebar {
     pub fn new(
         shell: Entity<ShellState>,
         accounts: Entity<AccountsModel>,
+        drive: Entity<DriveModel>,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&shell, |_, _, cx| cx.notify()).detach();
         cx.observe(&accounts, |_, _, cx| cx.notify()).detach();
-        Self { shell, accounts }
+        cx.observe(&drive, |_, _, cx| cx.notify()).detach();
+        Self {
+            shell,
+            accounts,
+            drive,
+        }
     }
 
     fn logo(&self, env: &Env) -> impl IntoElement {
@@ -82,7 +91,13 @@ impl Sidebar {
             .child(
                 Button::primary("upload", env.t("sidebar.upload"))
                     .icon(IconName::Upload, metrics::ICON_STROKE_UPLOAD)
-                    .grow(),
+                    .grow()
+                    .on_click({
+                        let shell = self.shell.clone();
+                        move |event, _, cx| {
+                            choose_and_upload(shell.clone(), event.modifiers().shift, cx);
+                        }
+                    }),
             )
             .child(
                 IconButton::new("new-folder", IconName::FolderPlus)
@@ -101,7 +116,7 @@ impl Sidebar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let colors = cx.env().colors().clone();
-        let active = *self.shell.read(cx).view() == view;
+        let active = *self.drive.read(cx).view() == view;
         div()
             .id(id.into())
             .flex()
@@ -128,8 +143,8 @@ impl Sidebar {
             .child(Icon::new(icon).stroke(metrics::ICON_STROKE))
             .child(div().min_w_0().truncate().child(label))
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.shell
-                    .update(cx, |shell, cx| shell.navigate(view.clone(), cx));
+                this.drive
+                    .update(cx, |drive, cx| drive.navigate(view.clone(), cx));
             }))
     }
 
@@ -162,18 +177,12 @@ impl Sidebar {
     }
 
     fn folder_items(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let entries: Vec<_> = self
-            .shell
-            .read(cx)
-            .visible_folders()
+        let folders = self.drive.read(cx).sidebar().to_vec();
+        folders
             .into_iter()
-            .map(|(folder, depth)| (folder.clone(), depth))
-            .collect();
-        entries
-            .into_iter()
-            .map(|(folder, depth)| {
-                let indent = (depth > 0).then(|| {
-                    metrics::NAV_INDENT_FIRST + metrics::NAV_INDENT_STEP * (depth - 1) as f32
+            .map(|folder| {
+                let indent = (folder.depth > 0).then(|| {
+                    metrics::NAV_INDENT_FIRST + metrics::NAV_INDENT_STEP * (folder.depth - 1) as f32
                 });
                 self.nav_item(
                     format!("folder-{}", folder.id),
@@ -192,14 +201,17 @@ impl Sidebar {
         let env = cx.env();
         let colors = env.colors().clone();
         let popover = self.shell.read(cx).popover();
-        let storage = self.shell.read(cx).storage();
+        let storage = self.drive.read(cx).quota();
         let account = self.accounts.read(cx).active().cloned();
         let (name, email, photo) = account
             .map(|a| (a.name, a.email, a.avatar_url))
             .unwrap_or_default();
 
         let storage_block = storage.map(|storage| {
-            let fraction = (storage.used as f32 / storage.total.max(1) as f32).clamp(0., 1.);
+            // Without a limit there is nothing to measure the usage against.
+            let fraction = storage
+                .total
+                .map(|total| (storage.used as f32 / total.max(1) as f32).clamp(0., 1.));
             div()
                 .flex()
                 .flex_col()
@@ -218,7 +230,7 @@ impl Sidebar {
                                 .child(storage_usage(&env.i18n, storage)),
                         ),
                 )
-                .child(
+                .children(fraction.map(|fraction| {
                     div()
                         .h(metrics::STORAGE_BAR_HEIGHT)
                         .rounded(metrics::RADIUS_FULL)
@@ -229,8 +241,8 @@ impl Sidebar {
                                 .w(relative(fraction))
                                 .rounded_l(metrics::RADIUS_FULL)
                                 .bg(colors.accent),
-                        ),
-                )
+                        )
+                }))
         });
 
         let shell = self.shell.clone();

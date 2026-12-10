@@ -1,62 +1,34 @@
 use gpui_kit::prelude::*;
-use gpui_kit::{FontWeight, div, px};
+use gpui_kit::{AnyElement, FontWeight, div, px};
+use jiff::Zoned;
+use nimbo_core::FileEntry;
 
 use crate::assets::IconName;
-use crate::state::{ShellState, view_title_key};
+use crate::drive_model::{DriveModel, Label, Location};
+use crate::format::{bytes_label, modified_label, size_column, type_label};
+use crate::state::view_title_key;
 use crate::theme::Env;
-use crate::ui::components::Icon;
+use crate::ui::components::{Icon, TagSize, folder_glyph, type_tag};
 use crate::ui::metrics;
 
-/// The details column for the current folder (nothing is selected yet).
-pub fn details_panel(state: &ShellState, env: &Env) -> impl IntoElement {
+/// What the panel shows: a preview, a title with subtitle and properties.
+struct PanelContent {
+    preview: AnyElement,
+    title: String,
+    subtitle: String,
+    properties: Vec<(String, String)>,
+}
+
+/// The details column: the open folder when nothing is selected, otherwise
+/// the selected entry or a summary of several.
+pub fn details_panel(drive: &DriveModel, env: &Env) -> impl IntoElement {
     let colors = env.colors();
-    let special = view_title_key(state.view());
-    let title = match special {
-        Some(key) => env.t(key),
-        None => state
-            .current_folder()
-            .map(|folder| folder.name.clone())
-            .unwrap_or_default(),
+    let selected = drive.selected();
+    let content = match selected.as_slice() {
+        [] => folder_content(drive, env),
+        [entry] => entry_content(entry, drive, env),
+        many => summary_content(many, env),
     };
-    let subtitle = match special {
-        Some(_) => env.t("details.view"),
-        None => env.t("types.folder"),
-    };
-    let my_drive = env.t("sidebar.my_drive");
-    let location = state
-        .trail(&my_drive)
-        .iter()
-        .map(|(_, name)| *name)
-        .collect::<Vec<_>>()
-        .join(" / ");
-    let location = if location.is_empty() {
-        env.t("common.none")
-    } else {
-        location
-    };
-    let properties = [
-        (env.t("details.items"), state.item_count().to_string()),
-        (env.t("details.location"), location),
-    ];
-
-    let folder_preview = div()
-        .relative()
-        .size(metrics::ICON_SIZE_DETAILS_FOLDER)
-        .child(
-            Icon::new(IconName::Folder)
-                .size(metrics::ICON_SIZE_DETAILS_FOLDER)
-                .filled()
-                .color(colors.accent_soft),
-        )
-        .child(
-            div().absolute().top_0().left_0().child(
-                Icon::new(IconName::Folder)
-                    .size(metrics::ICON_SIZE_DETAILS_FOLDER)
-                    .stroke(metrics::ICON_STROKE_DETAILS_FOLDER)
-                    .color(colors.accent_text),
-            ),
-        );
-
     div()
         .flex()
         .flex_col()
@@ -77,7 +49,7 @@ pub fn details_panel(state: &ShellState, env: &Env) -> impl IntoElement {
                 .h(metrics::DETAILS_PREVIEW_HEIGHT)
                 .rounded(metrics::DETAILS_PREVIEW_RADIUS)
                 .bg(colors.muted)
-                .child(folder_preview),
+                .child(content.preview),
         )
         .child(
             div()
@@ -85,14 +57,15 @@ pub fn details_panel(state: &ShellState, env: &Env) -> impl IntoElement {
                     div()
                         .text_size(metrics::FONT_SIZE_TITLE)
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(title),
+                        .whitespace_normal()
+                        .child(content.title),
                 )
                 .child(
                     div()
                         .mt(metrics::DETAILS_SUBTITLE_MARGIN_TOP)
                         .text_size(metrics::FONT_SIZE_SMALL)
                         .text_color(colors.text2)
-                        .child(subtitle),
+                        .child(content.subtitle),
                 ),
         )
         .child(
@@ -104,13 +77,155 @@ pub fn details_panel(state: &ShellState, env: &Env) -> impl IntoElement {
                 .border_t_1()
                 .border_color(colors.border)
                 .text_size(metrics::FONT_SIZE_SMALL)
-                .children(properties.map(|(key, value)| {
+                .children(content.properties.into_iter().map(|(key, value)| {
                     div()
                         .flex()
                         .justify_between()
                         .gap(metrics::DETAILS_PROP_GAP)
-                        .child(div().text_color(colors.text2).child(key))
-                        .child(div().text_right().child(value))
+                        .child(div().flex_none().text_color(colors.text2).child(key))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .text_right()
+                                .whitespace_normal()
+                                .child(value),
+                        )
                 })),
         )
+}
+
+fn folder_preview(env: &Env) -> AnyElement {
+    folder_glyph(
+        env.colors(),
+        metrics::ICON_SIZE_DETAILS_FOLDER,
+        metrics::ICON_STROKE_DETAILS_FOLDER,
+    )
+    .into_any_element()
+}
+
+/// Nothing selected: the open folder or special view.
+fn folder_content(drive: &DriveModel, env: &Env) -> PanelContent {
+    let special = view_title_key(drive.view()).is_some();
+    let title = match drive.title() {
+        Label::Key(key) => env.t(key),
+        Label::Text(text) => text,
+        Label::SearchResults(query) => env.t_with("header.search_results", &[("query", &query)]),
+    };
+    let subtitle = if special {
+        env.t("details.view")
+    } else {
+        env.t("types.folder")
+    };
+    PanelContent {
+        preview: folder_preview(env),
+        title,
+        subtitle,
+        properties: vec![
+            (env.t("details.items"), drive.total().to_string()),
+            (
+                env.t("details.location"),
+                location_text(drive.location().as_ref(), env),
+            ),
+        ],
+    }
+}
+
+/// One entry selected.
+fn entry_content(entry: &FileEntry, drive: &DriveModel, env: &Env) -> PanelContent {
+    let info = drive.info().filter(|info| info.id == entry.id);
+    let location = location_text(info.and_then(|info| info.location.as_ref()), env);
+    let modified = modified_label(&env.i18n, entry.modified_time, &Zoned::now());
+    let owner = owner_text(entry, env);
+    let properties = if entry.is_folder() {
+        let items = info
+            .and_then(|info| info.items)
+            .map_or_else(|| env.t("common.none"), |items| items.to_string());
+        vec![
+            (env.t("details.items"), items),
+            (env.t("details.modified"), modified),
+            (env.t("details.owner"), owner),
+            (env.t("details.location"), location),
+        ]
+    } else {
+        vec![
+            (env.t("details.size"), size_column(&env.i18n, entry)),
+            (env.t("details.modified"), modified),
+            (env.t("details.owner"), owner),
+            (env.t("details.location"), location),
+            (
+                env.t("details.md5"),
+                entry.md5.clone().unwrap_or_else(|| env.t("common.none")),
+            ),
+        ]
+    };
+    let preview = if entry.is_folder() {
+        folder_preview(env)
+    } else {
+        type_tag(
+            env.colors(),
+            entry.kind,
+            entry.extension_label(),
+            TagSize::Large,
+        )
+        .into_any_element()
+    };
+    PanelContent {
+        preview,
+        title: entry.name.clone(),
+        subtitle: type_label(&env.i18n, entry),
+        properties,
+    }
+}
+
+/// Several entries selected.
+fn summary_content(entries: &[&FileEntry], env: &Env) -> PanelContent {
+    let folders = entries.iter().filter(|entry| entry.is_folder()).count();
+    let files = entries.len() - folders;
+    let size: u64 = entries
+        .iter()
+        .filter(|entry| !entry.is_folder())
+        .filter_map(|entry| entry.size)
+        .sum();
+    let colors = env.colors();
+    PanelContent {
+        preview: div()
+            .text_color(colors.text2)
+            .child(
+                Icon::new(IconName::File)
+                    .size(metrics::ICON_SIZE_DETAILS_MULTI)
+                    .stroke(metrics::ICON_STROKE_EMPTY),
+            )
+            .into_any_element(),
+        title: env
+            .i18n
+            .plural_with("details.item_count", entries.len() as u64, &[]),
+        subtitle: env.t("details.selection"),
+        properties: vec![
+            (env.t("details.files_size"), bytes_label(&env.i18n, size)),
+            (env.t("details.folders"), folders.to_string()),
+            (env.t("details.files"), files.to_string()),
+        ],
+    }
+}
+
+fn owner_text(entry: &FileEntry, env: &Env) -> String {
+    if entry.owned_by_me {
+        return env.t("details.owner_me");
+    }
+    entry
+        .owner_name
+        .clone()
+        .or_else(|| entry.owner_email.clone())
+        .unwrap_or_else(|| env.t("common.none"))
+}
+
+/// "My Drive / Projects", or a dash when unknown.
+fn location_text(location: Option<&Location>, env: &Env) -> String {
+    match location {
+        Some(location) => std::iter::once(env.t(location.root))
+            .chain(location.folders.iter().cloned())
+            .collect::<Vec<_>>()
+            .join(" / "),
+        None => env.t("common.none"),
+    }
 }

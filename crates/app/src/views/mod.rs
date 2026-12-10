@@ -5,9 +5,16 @@ mod appearance;
 mod content;
 mod details;
 mod dialog;
+mod drop_overlay;
+mod empty_state;
+mod file_row;
+mod file_table;
 mod header;
 mod menus;
 mod sidebar;
+mod skeleton;
+mod toast;
+mod transfers;
 mod welcome;
 mod window_controls;
 

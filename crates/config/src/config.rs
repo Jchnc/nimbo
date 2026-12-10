@@ -17,6 +17,7 @@ const DRIVE_MAX_PAGE_SIZE: u32 = 1000;
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub appearance: Appearance,
+    pub runtime: Runtime,
     pub layout: Layout,
     pub sync: SyncSettings,
     pub transfers: Transfers,
@@ -35,6 +36,15 @@ pub struct Appearance {
     pub language: String,
 }
 
+/// Settings of the background runtime.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Runtime {
+    /// Worker threads of the tokio runtime that does network, keychain and
+    /// database work.
+    pub worker_threads: u32,
+}
+
 /// Panel sizes and visibility.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -51,6 +61,12 @@ pub struct SyncSettings {
     pub poll_interval_s: u64,
     pub page_size: u32,
     pub sync_on_focus: bool,
+    /// Overall timeout of one listing or sync request, in seconds.
+    pub request_timeout_s: u64,
+    /// Number of entries the Recent view shows.
+    pub recent_limit: u32,
+    /// Minimum time between list refreshes while the first indexing runs.
+    pub progress_refresh_ms: u64,
 }
 
 /// Transfer engine settings.
@@ -63,6 +79,8 @@ pub struct Transfers {
     pub parallel_download_min_mb: u32,
     pub parallel_download_parts: u32,
     pub speed_window_s: u32,
+    /// Minimum time between progress updates published to the UI.
+    pub progress_interval_ms: u64,
     pub retry_max_attempts: u32,
     pub retry_base_ms: u64,
     pub retry_max_ms: u64,
@@ -175,6 +193,13 @@ impl Config {
             ("sync.poll_interval_s", self.sync.poll_interval_s),
             ("auth.sign_in_timeout_s", self.auth.sign_in_timeout_s),
             ("sync.page_size", u64::from(self.sync.page_size)),
+            ("sync.request_timeout_s", self.sync.request_timeout_s),
+            ("sync.recent_limit", u64::from(self.sync.recent_limit)),
+            ("sync.progress_refresh_ms", self.sync.progress_refresh_ms),
+            (
+                "runtime.worker_threads",
+                u64::from(self.runtime.worker_threads),
+            ),
             ("transfers.max_concurrent", u64::from(t.max_concurrent)),
             ("transfers.chunk_size_mb", u64::from(t.chunk_size_mb)),
             (
@@ -190,6 +215,7 @@ impl Config {
                 u64::from(t.parallel_download_parts),
             ),
             ("transfers.speed_window_s", u64::from(t.speed_window_s)),
+            ("transfers.progress_interval_ms", t.progress_interval_ms),
             (
                 "transfers.retry_max_attempts",
                 u64::from(t.retry_max_attempts),
@@ -319,6 +345,8 @@ mod tests {
                 "transfers.max_concurrent",
             ),
             ("[sync]\npage_size = 5000", "sync.page_size"),
+            ("[sync]\nrequest_timeout_s = 0", "sync.request_timeout_s"),
+            ("[runtime]\nworker_threads = 0", "runtime.worker_threads"),
             (
                 "[transfers]\nretry_base_ms = 99999",
                 "transfers.retry_base_ms",

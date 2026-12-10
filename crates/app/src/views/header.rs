@@ -1,17 +1,19 @@
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Entity, FontWeight, IntoElement, Window, deferred, div, relative,
 };
-use nimbo_core::{FileFilter, View};
+use nimbo_core::FileFilter;
 use nimbo_platform::shortcut_label;
 
 use super::close_on_outside_press;
 use super::menus::{FilterMenu, SortMenu};
 use super::window_controls::{WindowControls, drag_region};
 use crate::assets::IconName;
-use crate::state::{Popover, ShellEvent, ShellState, view_title_key};
+use crate::drive_model::{Crumb, DriveEvent, DriveModel, Label};
+use crate::state::{Popover, ShellState};
 use crate::theme::{Env, EnvExt};
+use crate::transfers_model::TransfersModel;
 use crate::ui::components::{CountBadge, FilterDot, Icon, IconButton, Kbd};
 use crate::ui::metrics;
 
@@ -20,23 +22,52 @@ const FOCUS_SEARCH_ACTION: &str = "focus_search";
 /// Back and forward, location, search and the view controls.
 pub struct Header {
     shell: Entity<ShellState>,
+    drive: Entity<DriveModel>,
     search: Entity<InputState>,
 }
 
 impl Header {
-    pub fn new(shell: Entity<ShellState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        shell: Entity<ShellState>,
+        drive: Entity<DriveModel>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let placeholder = cx.env().t("header.search");
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         cx.observe(&shell, |_, _, cx| cx.notify()).detach();
+        cx.observe(&drive, |_, _, cx| cx.notify()).detach();
+        cx.observe(&TransfersModel::global(cx), |_, _, cx| cx.notify())
+            .detach();
         cx.observe_window_bounds(window, |_, _, cx| cx.notify())
             .detach();
-        cx.subscribe_in(&shell, window, |this, _, event, window, cx| match event {
-            ShellEvent::Navigated => this
+        cx.subscribe_in(&drive, window, |this, _, event, window, cx| match event {
+            DriveEvent::Navigated => this
                 .search
                 .update(cx, |search, cx| search.set_value("", window, cx)),
         })
         .detach();
-        Self { shell, search }
+        cx.subscribe(
+            &search,
+            |this, search, event: &InputEvent, cx| match event {
+                InputEvent::Change => {
+                    let text = search.read(cx).value().to_string();
+                    this.drive
+                        .update(cx, |drive, cx| drive.set_search(text, cx));
+                }
+                InputEvent::PressEnter { .. } => {
+                    this.drive
+                        .update(cx, |drive, cx| drive.search_everywhere(cx));
+                }
+                InputEvent::Focus | InputEvent::Blur => {}
+            },
+        )
+        .detach();
+        Self {
+            shell,
+            drive,
+            search,
+        }
     }
 
     pub fn focus_search(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -45,8 +76,8 @@ impl Header {
     }
 
     fn history_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let state = self.shell.read(cx);
-        let (can_back, can_forward) = (state.can_go_back(), state.can_go_forward());
+        let drive = self.drive.read(cx);
+        let (can_back, can_forward) = (drive.can_go_back(), drive.can_go_forward());
         div()
             .flex()
             .gap(metrics::HEADER_GAP)
@@ -55,7 +86,7 @@ impl Header {
                     .stroke(metrics::ICON_STROKE_CHEVRON)
                     .dimmed(!can_back)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.shell.update(cx, |shell, cx| shell.go_back(cx));
+                        this.drive.update(cx, |drive, cx| drive.go_back(cx));
                     })),
             )
             .child(
@@ -63,7 +94,7 @@ impl Header {
                     .stroke(metrics::ICON_STROKE_CHEVRON)
                     .dimmed(!can_forward)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.shell.update(cx, |shell, cx| shell.go_forward(cx));
+                        this.drive.update(cx, |drive, cx| drive.go_forward(cx));
                     })),
             )
     }
@@ -71,25 +102,29 @@ impl Header {
     fn location(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let env = cx.env();
         let colors = env.colors().clone();
-        let state = self.shell.read(cx);
-        let title = match view_title_key(state.view()) {
-            Some(key) => env.t(key),
-            None => state
-                .current_folder()
-                .map(|folder| folder.name.clone())
-                .unwrap_or_default(),
+        let drive = self.drive.read(cx);
+        let resolve = |label: Label| match label {
+            Label::Key(key) => env.t(key),
+            Label::Text(text) => text,
+            Label::SearchResults(query) => {
+                env.t_with("header.search_results", &[("query", &query)])
+            }
         };
-        let my_drive = env.t("sidebar.my_drive");
-        let trail: Vec<(View, String)> = state
-            .trail(&my_drive)
+        let title = resolve(drive.title());
+        let trail: Vec<(Crumb, String)> = drive
+            .breadcrumb()
             .into_iter()
-            .map(|(view, name)| (view, name.to_owned()))
+            .map(|crumb| {
+                let name = resolve(crumb.label.clone());
+                (crumb, name)
+            })
             .collect();
 
         let crumbs = trail
             .into_iter()
             .enumerate()
-            .flat_map(|(index, (view, name))| {
+            .flat_map(|(index, (crumb, name))| {
+                let view = crumb.view;
                 let crumb = div()
                     .id(("crumb", index))
                     .flex()
@@ -103,8 +138,8 @@ impl Header {
                     .hover(|style| style.bg(colors.hover).text_color(colors.text))
                     .child(name)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.shell
-                            .update(cx, |shell, cx| shell.navigate(view.clone(), cx));
+                        this.drive
+                            .update(cx, |drive, cx| drive.navigate(view.clone(), cx));
                     }))
                     .into_any_element();
                 let separator = div().text_color(colors.text3).child("/").into_any_element();
@@ -199,23 +234,24 @@ impl Header {
     }
 
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let filtered = self.drive.read(cx).filter() != FileFilter::All;
         let state = self.shell.read(cx);
-        let filtered = state.filter() != FileFilter::All;
-        let (details_open, pending) = (state.details_open(), state.pending_transfers());
+        let details_open = state.details_open();
+        let pending = TransfersModel::global(cx).read(cx).pending();
         let open = state.popover();
         let sort = self.popover_button(
             Popover::Sort,
             open == Some(Popover::Sort),
             IconName::ListFilter,
             None,
-            SortMenu::new(self.shell.clone()),
+            SortMenu::new(self.drive.clone()),
         );
         let filter = self.popover_button(
             Popover::Filter,
             open == Some(Popover::Filter),
             IconName::Funnel,
             filtered.then(|| FilterDot.into_any_element()),
-            FilterMenu::new(self.shell.clone()),
+            FilterMenu::new(self.drive.clone()),
         );
         div()
             .flex()
@@ -233,6 +269,15 @@ impl Header {
             )
             .child(
                 IconButton::new("transfers", IconName::ArrowUpDown)
+                    .selected(open == Some(Popover::Transfers))
+                    .on_press({
+                        let shell = self.shell.clone();
+                        move |_, _, cx| {
+                            shell.update(cx, |shell, cx| {
+                                shell.toggle_popover(Popover::Transfers, cx);
+                            });
+                        }
+                    })
                     .children((pending > 0).then(|| CountBadge::new(pending).into_any_element())),
             )
     }
