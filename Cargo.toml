@@ -12,6 +12,13 @@ authors = ["Jean Christopher"]
 publish = false
 
 [workspace.dependencies]
+# Internal crates
+nimbo-core = { path = "crates/core" }
+nimbo-config = { path = "crates/config" }
+nimbo-auth = { path = "crates/auth" }
+nimbo-drive-api = { path = "crates/drive-api" }
+nimbo-platform = { path = "crates/platform" }
+
 # UI. gpui-kit pins a matching GPUI snapshot (gpui-pre =0.3.16) and gpui-component 0.13.0.
 gpui-kit = "=0.13.0"
 
@@ -24,11 +31,27 @@ jiff = "0.2"
 directories = "6"
 open = "5"
 
-# Errors and logging
+# Runtime and networking (crates enable the features they need)
+tokio = "1.54"
+futures = "0.3"
+reqwest = { version = "0.13", default-features = false }
+url = "2.5"
+keyring = "4.2"
+rand = "0.10"
+sha2 = "0.11"
+base64 = "0.23"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+
+# Errors
 thiserror = "2"
 anyhow = "1"
 
 # Testing
+wiremock = "0.6"
 tempfile = "3"
 
 [workspace.lints.rust]
