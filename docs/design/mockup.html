@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive Manager – Juegos — Design reference</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:'Geist',system-ui,sans-serif}
+*{box-sizing:border-box}button,input{font:inherit;color:inherit}button{cursor:pointer}
+.app{--bg:#eceef1;--panel:#fafbfc;--muted:#f2f4f6;--line:#e7eaee;--hover:#e1e4e9;--border:#d4d8df;--text:#15181d;--text2:#525965;--text3:#737a86;--inv:#22252b;--on-inv:#eef0f3;--inv-hover:#363a42;--overlay:rgba(236,238,241,.94);--shadow:0 1px 2px rgba(21,24,29,.06),0 16px 40px -16px rgba(21,24,29,.22);--success:#1b7a50;--danger:#b8372f;--b-archive:#f8eedb;--f-archive:#86561a;--b-video:#eeeafb;--f-video:#5a46b5;--b-audio:#f9e7ef;--f-audio:#9c3563;--b-image:#e0f1f3;--f-image:#1f6874;--b-doc:#e4ecfa;--f-doc:#2f54a3}
+.app.gh{--bg:#0e1218;--panel:#151a21;--muted:#1a2028;--line:#1d232c;--hover:#222932;--border:#2c333d;--text:#e2e8ef;--text2:#8d97a2;--text3:#5f6873;--inv:#262d37;--on-inv:#e2e8ef;--inv-hover:#313946;--overlay:rgba(14,18,24,.93);--shadow:0 18px 44px -16px rgba(1,4,9,.8);--success:#4ac26b;--danger:#f2726c;--b-archive:#362b16;--f-archive:#e3b341;--b-video:#2a2545;--f-video:#b9a6f5;--b-audio:#3a2131;--f-audio:#f08fbf;--b-image:#16323a;--f-image:#72cde0;--b-doc:#172a44;--f-doc:#7fb2f5}
+.th{display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:transparent;font-size:12px;color:var(--text2);text-align:left}.th.on{color:var(--text);font-weight:500}
+.th .pv{height:46px;border-radius:8px;box-shadow:0 0 0 1px var(--border);overflow:hidden;display:flex}.th.on .pv{box-shadow:0 0 0 2px var(--accent)}
+.app.dark{--bg:#111316;--panel:#181a1f;--muted:#1e2126;--line:#202329;--hover:#272a31;--border:#2a2d35;--text:#e4e6ea;--text2:#9ba1ac;--text3:#6b717c;--inv:#2b2f37;--on-inv:#e4e6ea;--inv-hover:#363b45;--overlay:rgba(17,19,22,.93);--shadow:0 18px 44px -16px rgba(0,0,0,.7);--success:#4cc38a;--danger:#f07b7b;--b-archive:#382d1b;--f-archive:#e6b86c;--b-video:#2c2745;--f-video:#b5a8f2;--b-audio:#3b2330;--f-audio:#eb9ec0;--b-image:#1c3236;--f-image:#80cbd5;--b-doc:#1e293f;--f-doc:#95b2ec}
+.ib{height:32px;min-width:32px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--text2);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;position:relative}
+.ib:hover{background:var(--hover);color:var(--text)}.ib.on{background:var(--hover);color:var(--text)}
+.nav{display:flex;align-items:center;gap:9px;width:100%;height:32px;border:0;border-radius:8px;background:transparent;font-size:13px;color:var(--text2);text-align:left;padding:0 10px}
+.nav:hover{background:var(--hover);color:var(--text)}.nav.on{background:var(--panel);color:var(--text);font-weight:500;box-shadow:0 0 0 1px var(--border)}
+.menu{position:absolute;z-index:20;min-width:210px;padding:5px;border:1px solid var(--border);border-radius:10px;background:var(--panel);box-shadow:var(--shadow)}
+.mi{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px;border:0;border-radius:6px;background:transparent;font-size:13px;text-align:left}.mi:hover{background:var(--hover)}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;min-width:640px;font-size:13px}
+.t thead th{height:36px;padding:0 12px;text-align:left;font-weight:500;font-size:12px;color:var(--text2);border-bottom:1px solid var(--border);background:var(--panel);position:sticky;top:0;z-index:1}
+.t tbody td,.t tbody th{height:40px;padding:0 12px;border-bottom:1px solid var(--line)}
+.app input::placeholder{color:var(--text3)}
+.t tbody tr:hover td,.t tbody tr:hover th{background:var(--muted)}.t tbody tr.on td,.t tbody tr.on th{background:var(--accent-soft)}
+.cb{width:16px;height:16px;border:1px solid var(--text3);border-radius:4px;background:transparent;padding:0;display:grid;place-items:center;color:transparent}.cb.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ft{width:28px;height:20px;flex:none;border-radius:5px;font-family:'Geist Mono',monospace;font-size:8.5px;font-weight:500;display:grid;place-items:center}
+.ft-archive{background:var(--b-archive);color:var(--f-archive)}.ft-video{background:var(--b-video);color:var(--f-video)}.ft-audio{background:var(--b-audio);color:var(--f-audio)}.ft-image{background:var(--b-image);color:var(--f-image)}.ft-doc{background:var(--b-doc);color:var(--f-doc)}
+.sw{width:24px;height:24px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--border);padding:0}.sw.on{box-shadow:0 0 0 2px var(--text)}
+.ab{height:32px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--on-inv);display:inline-flex;align-items:center;gap:6px;font-size:13px}.ab:hover{background:var(--inv-hover)}.ab:disabled{opacity:.4;cursor:default;background:transparent}
+.wc{width:46px;height:44px;border:0;background:transparent;color:var(--text2);display:grid;place-items:center}.wc:hover{background:var(--hover)}.wc.x:hover{background:#c42b1c;color:#fbfbfc}
+</style>
+</head>
+<body>
+<!-- Standalone design reference. Source of truth for visuals together with docs/PLAN.md. -->
+<div id="root"></div>
+<template id="dc-template">
+<div class="app {{themeCls}}" style="height: 100vh; min-height: 720px; display: flex; background: var(--bg); color: var(--text); font-size: 13px; --accent: {{ac.accent}}; --on-accent: {{ac.on}}; --accent-soft: {{ac.soft}}; --accent-text: {{ac.text}}; --accent-border: {{ac.border}}">
+
+  <!-- Barra lateral de altura completa -->
+  <aside style="width: 240px; flex: none; display: flex; flex-direction: column; padding: 0 10px 10px; position: relative">
+    <div style="height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 6px">
+      <div style="width: 26px; height: 26px; border-radius: 8px; background: var(--accent); display: grid; place-items: center">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4 12.5 3.5 3.5 0 0 0 6.5 19z"></path></svg>
+      </div>
+      <span style="font-size: 14px; font-weight: 600">Drive Manager</span>
+    </div>
+
+    <div style="display: flex; gap: 6px; margin-bottom: 14px">
+      <button onClick="{{openUpload}}" style="flex: 1; height: 36px; border: 0; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M20 15v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3"></path></svg>Subir archivos
+      </button>
+      <button class="ib" aria-label="Nueva carpeta" style="width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10v6M9 13h6M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg></button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <button class="nav {{nav.n0.cls}}" onClick="{{nav.n0.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Recientes</button>
+      <button class="nav {{nav.n1.cls}}" onClick="{{nav.n1.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"></path></svg>Destacados</button>
+      <button class="nav {{nav.n2.cls}}" onClick="{{nav.n2.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path></svg>Compartidos conmigo</button>
+    </div>
+
+    <div style="font-size: 11px; font-weight: 500; color: var(--text2); padding: 18px 10px 6px">Mi unidad</div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <button class="nav {{nav.n3.cls}}" onClick="{{nav.n3.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg>Assets</button>
+      <button class="nav {{nav.n4.cls}}" onClick="{{nav.n4.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg>Builds</button>
+      <button class="nav {{nav.n5.cls}}" onClick="{{nav.n5.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg>Proyectos</button>
+      <button class="nav {{nav.n6.cls}}" onClick="{{nav.n6.go}}" style="padding-left: 30px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg>Juegos</button>
+      <button class="nav {{nav.n7.cls}}" onClick="{{nav.n7.go}}" style="padding-left: 30px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg>Portafolio</button>
+      <button class="nav {{nav.n8.cls}}" onClick="{{nav.n8.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg>Respaldos VPS</button>
+    </div>
+
+    <div style="font-size: 11px; font-weight: 500; color: var(--text2); padding: 18px 10px 6px">Más</div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <button class="nav {{nav.n9.cls}}" onClick="{{nav.n9.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M2 10h20"></path></svg>Unidades compartidas</button>
+      <button class="nav {{nav.n10.cls}}" onClick="{{nav.n10.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Papelera</button>
+    </div>
+
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+      <div style="padding: 0 10px; display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text2)"><span>Almacenamiento</span><span style="font-family: 'Geist Mono', monospace">1.24 / 2 TB</span></div>
+        <div style="height: 4px; border-radius: 99px; background: var(--hover); overflow: hidden"><div style="width: 62%; height: 100%; background: var(--accent)"></div></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 8px 6px 0; border-top: 1px solid var(--border)">
+        <div style="width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); display: grid; place-items: center; font-size: 12px; font-weight: 600">JD</div>
+        <div style="flex: 1; min-width: 0">
+          <div style="font-size: 13px; font-weight: 500">Jhon D.</div>
+          <div style="font-size: 11px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">jhon@gmail.com</div>
+        </div>
+        <button class="ib {{apCls}}" aria-label="Apariencia" onClick="{{toggleAp}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="1.3"></circle><circle cx="17.5" cy="10.5" r="1.3"></circle><circle cx="8.5" cy="7.5" r="1.3"></circle><circle cx="6.5" cy="12.5" r="1.3"></circle><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9A5.6 5.6 0 0 0 22 11c0-5-4.5-9-10-9z"></path></svg></button>
+      </div>
+    </div>
+
+    <template data-if value="{{apOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" style="left: 10px; bottom: 56px; width: 292px; padding: 14px; display: flex; flex-direction: column; gap: 14px">
+        <div style="font-size: 13px; font-weight: 600">Apariencia</div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+          <button class="th {{thOscuro}}" onClick="{{setOscuro}}">
+            <div class="pv" style="background: #111316"><div style="width: 30%; background: #111316"></div><div style="flex: 1; margin: 6px 0 0; border-radius: 5px 0 0 0; background: #181a1f; padding: 7px; display: flex; flex-direction: column; gap: 4px"><div style="height: 4px; width: 70%; border-radius: 2px; background: #3a3e46"></div><div style="height: 4px; width: 45%; border-radius: 2px; background: var(--accent)"></div></div></div>
+            Oscuro
+          </button>
+          <button class="th {{thGithub}}" onClick="{{setGithub}}">
+            <div class="pv" style="background: #0e1218"><div style="width: 30%; background: #0e1218"></div><div style="flex: 1; margin: 6px 0 0; border-radius: 5px 0 0 0; background: #151a21; padding: 7px; display: flex; flex-direction: column; gap: 4px"><div style="height: 4px; width: 70%; border-radius: 2px; background: #2c333d"></div><div style="height: 4px; width: 45%; border-radius: 2px; background: var(--accent)"></div></div></div>
+            Medianoche
+          </button>
+          <button class="th {{thClaro}}" onClick="{{setClaro}}">
+            <div class="pv" style="background: #eff0f3"><div style="width: 30%; background: #eff0f3"></div><div style="flex: 1; margin: 6px 0 0; border-radius: 5px 0 0 0; background: #fbfbfc; padding: 7px; display: flex; flex-direction: column; gap: 4px"><div style="height: 4px; width: 70%; border-radius: 2px; background: #dde0e6"></div><div style="height: 4px; width: 45%; border-radius: 2px; background: var(--accent)"></div></div></div>
+            Claro
+          </button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="font-size: 12px; color: var(--text2)">Color de acento · <span style="color: var(--text)">{{accentName}}</span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 9px; align-items: center">
+            <template data-for list="{{swatches}}" as="s" hint-placeholder-count="7">
+              <button class="sw {{s.cls}}" aria-label="{{s.label}}" onClick="{{s.pick}}" style="background: {{s.hex}}"></button>
+            </template>
+          </div>
+        </div>
+      </div>
+    </template>
+  </aside><div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+
+    <!-- Cabecera única -->
+    <header style="height: 56px; flex: none; display: flex; align-items: center; gap: 6px; position: relative">
+      <button class="ib" aria-label="Atrás" onClick="{{goBack}}" style="opacity: {{backOp}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+      <button class="ib" aria-label="Adelante" onClick="{{goFwd}}" style="opacity: {{fwdOp}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+      <div style="display: flex; align-items: center; gap: 4px; margin-left: 6px; min-width: 0">
+        <template data-for list="{{crumbs}}" as="c" hint-placeholder-count="2">
+          <button class="ib" onClick="{{c.go}}" style="padding: 0 6px">{{c.label}}</button>
+          <span style="color: var(--text3)">/</span>
+        </template>
+        <span style="font-size: 15px; font-weight: 600; padding: 0 6px; white-space: nowrap">{{title}}</span>
+      </div>
+
+      <div style="flex: 1"></div>
+
+      <label style="width: 260px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text3)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input aria-label="Buscar archivos" placeholder="Buscar archivos" value="{{q}}" onInput="{{onSearch}}" style="flex: 1; min-width: 0; border: 0; outline: none; font-size: 13px; background: transparent">
+        <kbd style="font-family: 'Geist Mono', monospace; font-size: 10.5px; color: var(--text2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px">Ctrl K</kbd>
+      </label>
+      <button class="ib {{sortCls}}" aria-label="Ordenar" onClick="{{toggleSort}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4"></path></svg></button>
+      <button class="ib {{filterCls}}" aria-label="Filtrar" onClick="{{toggleFilter}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 3H2l8 9.5V19l4 2v-8.5z"></path></svg>
+        <template data-if value="{{filtered}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg)"></span></template>
+      </button>
+      <button class="ib {{detCls}}" aria-label="Panel de detalles" onClick="{{toggleDet}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path></svg></button>
+      <button class="ib {{tCls}}" aria-label="Transferencias" onClick="{{toggleT}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V4M3 8l4-4 4 4M17 7v13M21 16l-4 4-4-4"></path></svg>
+        <template data-if value="{{hasPending}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 600; display: grid; place-items: center">{{pending}}</span></template>
+      </button>
+      <div style="display: flex; align-self: flex-start; margin-left: 8px">
+        <button class="wc" aria-label="Minimizar"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10" stroke="currentColor"></path></svg></button>
+        <button class="wc" aria-label="Maximizar"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor"></rect></svg></button>
+        <button class="wc x" aria-label="Cerrar"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"></path></svg></button>
+      </div>
+
+      <template data-if value="{{sortOpen}}" hint-placeholder-val="{{ false }}">
+        <div class="menu" style="top: 48px; right: 206px">
+          <div style="font-size: 11px; color: var(--text2); padding: 6px 10px 4px">Ordenar por</div>
+          <template data-for list="{{sorts}}" as="o" hint-placeholder-count="4">
+            <button class="mi" onClick="{{o.pick}}"><span style="width: 14px; color: var(--accent-text)">{{o.mark}}</span>{{o.label}}</button>
+          </template>
+        </div>
+      </template>
+      <template data-if value="{{filterOpen}}" hint-placeholder-val="{{ false }}">
+        <div class="menu" style="top: 48px; right: 166px">
+          <div style="font-size: 11px; color: var(--text2); padding: 6px 10px 4px">Mostrar</div>
+          <template data-for list="{{filters}}" as="o" hint-placeholder-count="7">
+            <button class="mi" onClick="{{o.pick}}"><span style="width: 14px; color: var(--accent-text)">{{o.mark}}</span><span style="flex: 1">{{o.label}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: var(--text2)">{{o.count}}</span></button>
+          </template>
+        </div>
+      </template>
+    </header>
+
+    <!-- Panel de contenido -->
+    <main onDragEnter="{{onDragEnter}}" onDragOver="{{onDragOver}}" style="flex: 1; min-height: 0; margin: 0 10px 10px 0; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); position: relative; display: flex; overflow: hidden">
+
+      <div style="flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column">
+        <div style="flex: 1; min-height: 0; overflow: auto; padding: 0 8px 96px">
+          <table class="t">
+            <thead>
+              <tr>
+                <th scope="col" style="width: 5%"><button class="cb {{allCls}}" aria-label="Seleccionar todo" onClick="{{toggleAll}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button></th>
+                <th scope="col" style="width: 45%">Nombre</th>
+                <th scope="col" style="width: 20%">Modificado</th>
+                <th scope="col" style="width: 18%">Tipo</th>
+                <th scope="col" style="width: 12%; text-align: right">Tamaño</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template data-for list="{{rows}}" as="r" hint-placeholder-count="11">
+                <tr class="{{r.cls}}">
+                  <td><button class="cb {{r.cls}}" aria-label="Seleccionar {{r.name}}" onClick="{{r.toggle}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button></td>
+                  <th scope="row" style="font-weight: 400; text-align: left">
+                    <button onClick="{{r.pick}}" onDoubleClick="{{r.open}}" title="{{r.hint}}" style="width: 100%; height: 32px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; gap: 12px; text-align: left">
+                      <template data-if value="{{r.isFolder}}" hint-placeholder-val="{{ false }}">
+                        <svg width="28" height="20" viewBox="-1 0 26 23" fill="var(--accent-soft)" stroke="var(--accent-text)" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg>
+                      </template>
+                      <template data-if value="{{r.isFile}}" hint-placeholder-val="{{ true }}">
+                        <div class="ft ft-{{r.type}}">{{r.ext}}</div>
+                      </template>
+                      <span style="font-weight: 500">{{r.name}}</span>
+                    </button>
+                  </th>
+                  <td style="color: var(--text2)">{{r.mod}}</td>
+                  <td style="color: var(--text2)">{{r.typeLabel}}</td>
+                  <td style="color: var(--text2); text-align: right; font-family: 'Geist Mono', monospace; font-size: 12px">{{r.size}}</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <template data-if value="{{noMatch}}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 56px 0; text-align: center; color: var(--text2)">No hay archivos que coincidan con la búsqueda o el filtro.</div>
+          </template>
+          <template data-if value="{{folderEmpty}}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 72px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+              <div style="width: 52px; height: 52px; border-radius: 14px; background: var(--muted); color: var(--text2); display: grid; place-items: center">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg>
+              </div>
+              <div style="font-size: 15px; font-weight: 600">{{emptyTitle}}</div>
+              <div style="font-size: 13px; color: var(--text2); max-width: 320px">{{emptyText}}</div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Barra de selección flotante -->
+        <template data-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+          <div style="position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); height: 44px; padding: 0 6px 0 14px; border-radius: 11px; background: var(--inv); color: var(--on-inv); box-shadow: var(--shadow); display: flex; align-items: center; gap: 2px; white-space: nowrap; z-index: 4">
+            <span style="font-weight: 500; margin-right: 10px">{{selLabel}}</span>
+            <button class="ab"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg>Descargar</button>
+            <button class="ab"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Mover</button>
+            <button class="ab"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path></svg>Compartir</button>
+            <button class="ab" disabled="{{noOne}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>Renombrar</button>
+            <button class="ab" aria-label="Mover a la papelera"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+            <div style="width: 1px; height: 20px; background: var(--inv-hover); margin: 0 4px"></div>
+            <button class="ab" aria-label="Quitar selección" onClick="{{clearSel}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+          </div>
+        </template>
+      </div>
+
+      <!-- Panel de detalles -->
+      <template data-if value="{{detOpen}}" hint-placeholder-val="{{ true }}">
+        <div style="width: 272px; flex: none; border-left: 1px solid var(--border); padding: 18px 18px 96px; overflow: auto; display: flex; flex-direction: column; gap: 16px">
+          <div style="height: 128px; border-radius: 10px; background: var(--muted); display: grid; place-items: center">
+            <template data-if value="{{det.isFolder}}" hint-placeholder-val="{{ true }}">
+              <svg width="60" height="50" viewBox="0 0 24 22" fill="var(--accent-soft)" stroke="var(--accent-text)" stroke-width="1.1" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path></svg>
+            </template>
+            <template data-if value="{{det.isFile}}" hint-placeholder-val="{{ false }}">
+              <div class="ft ft-{{det.type}}" style="width: 66px; height: 46px; border-radius: 9px; font-size: 14px">{{det.ext}}</div>
+            </template>
+          </div>
+          <div>
+            <div style="font-size: 15px; font-weight: 600; word-break: break-word">{{det.title}}</div>
+            <div style="font-size: 12px; color: var(--text2); margin-top: 3px">{{det.sub}}</div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 14px">
+            <template data-for list="{{det.props}}" as="p" hint-placeholder-count="5">
+              <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 12px">
+                <span style="color: var(--text2)">{{p.k}}</span>
+                <span style="text-align: right; word-break: break-all">{{p.v}}</span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- Transferencias -->
+      <template data-if value="{{tOpen}}" hint-placeholder-val="{{ true }}">
+        <div style="position: absolute; right: 12px; top: 12px; width: 350px; max-width: calc(100% - 24px); border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); overflow: hidden; z-index: 6">
+          <div style="height: 44px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border)">
+            <span style="font-weight: 600">Transferencias</span>
+            <span style="flex: 1; font-size: 12px; color: var(--text2)">{{tHeader}}</span>
+            <button class="ib" aria-label="Cerrar transferencias" onClick="{{toggleT}}" style="height: 28px; min-width: 28px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+          </div>
+          <div style="max-height: 260px; overflow: auto; padding: 4px 0">
+            <template data-for list="{{transfers}}" as="t" hint-placeholder-count="3">
+              <div style="padding: 10px 8px 10px 14px; display: flex; flex-direction: column; gap: 6px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500">{{t.name}}</span>
+                  <span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: var(--text2)">{{t.pctLabel}}</span>
+                  <button class="ib" aria-label="{{t.actionLabel}}" onClick="{{t.toggle}}" style="height: 26px; min-width: 26px; padding: 0">
+                    <template data-if value="{{t.isUp}}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg></template>
+                    <template data-if value="{{t.isPaused}}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l11-7z"></path></svg></template>
+                    <template data-if value="{{t.isDone}}" hint-placeholder-val="{{ false }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.5 2.5 4.5-5"></path></svg></template>
+                    <template data-if value="{{t.isQueued}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></template>
+                  </button>
+                </div>
+                <div style="height: 4px; border-radius: 99px; background: var(--hover); overflow: hidden"><div style="width: {{t.pct}}%; height: 100%; background: {{t.barColor}}; transition: width .4s linear"></div></div>
+                <div style="font-size: 12px; color: var(--text2)">{{t.meta}}</div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- Arrastrar y soltar -->
+      <template data-if value="{{drag}}" hint-placeholder-val="{{ false }}">
+        <div onDragLeave="{{onDragLeave}}" onDrop="{{onDrop}}" onDragOver="{{onDragOver}}" style="position: absolute; inset: 10px; z-index: 8; border: 2px dashed var(--accent); border-radius: 10px; background: var(--overlay); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center">
+          <div style="width: 56px; height: 56px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); display: grid; place-items: center">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 13v8M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"></path><path d="m8 17 4-4 4 4"></path></svg>
+          </div>
+          <div style="font-size: 18px; font-weight: 600">Suelta para subir a <span style="color: var(--accent-text)">{{uploadTarget}}</span></div>
+          <div style="font-size: 13px; color: var(--text2); max-width: 340px">Archivos y carpetas completas. Las subidas se reanudan solas si se corta la conexión.</div>
+          <button onClick="{{closeDrag}}" style="margin-top: 6px; height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); font-size: 13px">Cancelar</button>
+        </div>
+      </template>
+    </main>
+  </div>
+
+  <!-- Columna principal -->
+  
+</div>
+</template>
+<script type="application/json" id="dc-props">{"theme":{"editor":"enum","options":["oscuro","github","claro"],"default":"oscuro"},"accent":{"editor":"enum","options":["celeste","menta","lavanda","rosa","mandarina","ambar","plata"],"default":"celeste"},"$preview":{"width":1440,"height":900}}</script>
+<script type="text/plain" id="dc-logic">
+const NAVKEYS = ["@recientes", "@destacados", "@compartidos", "Mi unidad/Assets", "Mi unidad/Builds", "Mi unidad/Proyectos", "Mi unidad/Proyectos/Juegos", "Mi unidad/Proyectos/Portafolio", "Mi unidad/Respaldos VPS", "@unidades", "@papelera"];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      theme: props.theme || 'oscuro', accent: props.accent || 'celeste',
+      path: ['Mi unidad', 'Proyectos', 'Juegos'], back: [], fwd: [], filter: 'all', sort: 'mod', q: '', sel: {}, drag: false, tOpen: false, detOpen: true, menu: null,
+      transfers: [
+        { id: 't1', name: 'build-final.zip', mb: 4300, pct: 62, speed: 38.4, status: 'up' },
+        { id: 't2', name: 'gameplay-demo.mp4', mb: 2460, pct: 0, speed: 0, status: 'queued' },
+        { id: 't3', name: 'portada-steam.png', mb: 3.1, pct: 100, speed: 0, status: 'done' }
+      ]
+    };
+  }
+  componentDidMount() { this.timer = setInterval(() => this.tick(), 500); }
+  componentDidUpdate(prev) {
+    if (prev.theme !== this.props.theme && this.props.theme) this.setState({ theme: this.props.theme });
+    if (prev.accent !== this.props.accent && this.props.accent) this.setState({ accent: this.props.accent });
+  }
+  componentWillUnmount() { clearInterval(this.timer); }
+  tick() {
+    const ts = this.state.transfers.map((t) => ({ ...t }));
+    let changed = false;
+    ts.forEach((t) => {
+      if (t.status !== 'up') return;
+      t.speed = Math.max(20, Math.min(48, t.speed + (Math.random() - 0.5) * 4));
+      t.pct = Math.min(100, t.pct + (t.speed * 0.5 / t.mb) * 100);
+      if (t.pct >= 100) { t.status = 'done'; t.speed = 0; }
+      changed = true;
+    });
+    if (!ts.some((t) => t.status === 'up')) {
+      const next = ts.find((t) => t.status === 'queued');
+      if (next) { next.status = 'up'; next.speed = 36; changed = true; }
+    }
+    if (changed) this.setState({ transfers: ts });
+  }
+  // Acentos curados: cada uno con valores fijados por tema y contraste verificado (AA).
+  accents() {
+    return [
+      { id: 'celeste', name: 'Celeste', dark: { accent: '#60a5fa', text: '#93c5fd' }, light: { accent: '#2563eb', text: '#1d4ed8' } },
+      { id: 'menta', name: 'Menta', dark: { accent: '#34d399', text: '#6ee7b7' }, light: { accent: '#047857', text: '#065f46' } },
+      { id: 'lavanda', name: 'Lavanda', dark: { accent: '#a78bfa', text: '#c4b5fd' }, light: { accent: '#7c3aed', text: '#6d28d9' } },
+      { id: 'rosa', name: 'Rosa', dark: { accent: '#f472b6', text: '#f9a8d4' }, light: { accent: '#be185d', text: '#9d174d' } },
+      { id: 'mandarina', name: 'Mandarina', dark: { accent: '#fb923c', text: '#fdba74' }, light: { accent: '#c2410c', text: '#9a3412' } },
+      { id: 'ambar', name: 'Ámbar', dark: { accent: '#fbbf24', text: '#fcd34d' }, light: { accent: '#b45309', text: '#92400e' } },
+      { id: 'plata', name: 'Plata', dark: { accent: '#cbd5e1', text: '#e2e8f0' }, light: { accent: '#334155', text: '#1e293b' } }
+    ];
+  }
+  rgba(hex, a) { return 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',') + ',' + a + ')'; }
+  accentVars(id, theme) {
+    const list = this.accents();
+    const def = list.find((x) => x.id === id) || list[0];
+    if (theme === 'claro') return { accent: def.light.accent, on: '#f8f9fa', text: def.light.text, soft: this.rgba(def.light.accent, 0.1), border: this.rgba(def.light.accent, 0.35), name: def.name };
+    return { accent: def.dark.accent, on: '#0f1216', text: def.dark.text, soft: this.rgba(def.dark.accent, 0.15), border: this.rgba(def.dark.accent, 0.4), name: def.name };
+  }
+  // Contenido de ejemplo por ruta; en la app vendría de la caché local (SQLite) sincronizada con Drive.
+  tree() {
+    const F = (id, name, owner, mod, t, items) => ({ id, name, type: 'folder', owner, mod, t, mb: 0, items });
+    const A = (id, name, type, ext, owner, mod, t, mb) => ({ id, name, type, ext, owner, mod, t, mb });
+    const juegos = [
+      F(1, 'Assets', 'Yo', 'Hoy, 10:24', 8, 1284), F(2, 'Builds', 'Yo', 'Ayer, 21:15', 6, 36), F(3, 'Compartido con Sofi', 'Sofía R.', '2 dic 2026', 3, 58),
+      A(4, 'server-backup.tar.gz', 'archive', 'TGZ', 'Yo', 'Hoy, 18:02', 9, 13005), A(5, 'build-final.zip', 'archive', 'ZIP', 'Yo', 'Hoy, 19:40', 11, 4300),
+      A(6, 'gameplay-demo.mp4', 'video', 'MP4', 'Yo', 'Hoy, 19:41', 12, 2460), A(7, 'trailer-v3.mov', 'video', 'MOV', 'Sofía R.', '5 dic 2026', 4, 1126),
+      A(8, 'soundtrack.flac', 'audio', 'FLAC', 'Yo', '28 nov 2026', 2, 486), A(9, 'portada-steam.png', 'image', 'PNG', 'Yo', 'Hoy, 19:38', 10, 3.1),
+      A(10, 'GDD roguelite.pdf', 'doc', 'PDF', 'Yo', '20 nov 2026', 1, 1.8), A(11, 'notas-diseño.md', 'doc', 'MD', 'Yo', '19 nov 2026', 0, 0.012)
+    ];
+    return {
+      'Mi unidad': [F(20, 'Assets', 'Yo', 'Hoy, 10:24', 8, 312), F(21, 'Builds', 'Yo', 'Ayer, 21:15', 6, 14), F(22, 'Proyectos', 'Yo', 'Hoy, 19:41', 12, 2), F(23, 'Respaldos VPS', 'Yo', '1 dic 2026', 2, 12)],
+      'Mi unidad/Proyectos': [F(24, 'Juegos', 'Yo', 'Hoy, 19:41', 12, 11), F(25, 'Portafolio', 'Yo', '13 nov 2026', 1, 0)],
+      'Mi unidad/Proyectos/Juegos': juegos,
+      'Mi unidad/Respaldos VPS': [A(30, 'vps-bogota-2026-12-01.tar.gz', 'archive', 'TGZ', 'Yo', '1 dic 2026', 3, 18420), A(31, 'vps-canada-2026-11-24.tar.gz', 'archive', 'TGZ', 'Yo', '24 nov 2026', 1, 9310)],
+      '@recientes': juegos.filter((f) => f.type !== 'folder' && f.t >= 9),
+      '@destacados': [juegos[4], juegos[9]],
+      '@compartidos': [F(40, 'Compartido con Sofi', 'Sofía R.', '2 dic 2026', 3, 58), A(41, 'trailer-v3.mov', 'video', 'MOV', 'Sofía R.', '5 dic 2026', 4, 1126)],
+      '@unidades': [F(50, 'Equipo Indie', 'Equipo Indie', '30 nov 2026', 2, 7)],
+      '@papelera': [A(60, 'trailer-v2.mov', 'video', 'MOV', 'Yo', '18 nov 2026', 0, 1020)]
+    };
+  }
+  specials() { return { '@recientes': 'Recientes', '@destacados': 'Destacados', '@compartidos': 'Compartidos conmigo', '@unidades': 'Unidades compartidas', '@papelera': 'Papelera' }; }
+  go(path) { this.setState({ path, back: this.state.back.concat([this.state.path]), fwd: [], sel: {}, filter: 'all', q: '', menu: null }); }
+  renderVals() {
+    const s = this.state;
+    const fmt = (mb) => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb >= 1 ? mb.toFixed(1) + ' MB' : Math.round(mb * 1024) + ' KB';
+    const kinds = { archive: 'Comprimido', video: 'Video', audio: 'Audio', image: 'Imagen', doc: 'Documento' };
+    const key = s.path.join('/');
+    const sp = this.specials();
+    const label = (seg) => sp[seg] || seg;
+    const all = (this.tree()[key] || []).map((f) => ({ ...f, typeLabel: f.type === 'folder' ? 'Carpeta' : kinds[f.type] + ' ' + f.ext, size: f.type === 'folder' ? '—' : fmt(f.mb) }));
+    const q = s.q.trim().toLowerCase();
+    const searched = all.filter((f) => !q || f.name.toLowerCase().includes(q));
+    const shown = searched.filter((f) => s.filter === 'all' || f.type === s.filter);
+    const cmp = { name: (a, b) => a.name.localeCompare(b.name), mod: (a, b) => b.t - a.t, size: (a, b) => b.mb - a.mb, type: (a, b) => a.typeLabel.localeCompare(b.typeLabel) }[s.sort];
+    shown.sort((a, b) => ((a.type === 'folder') === (b.type === 'folder') ? cmp(a, b) : a.type === 'folder' ? -1 : 1));
+    const selected = shown.filter((f) => s.sel[f.id]);
+    const allSel = shown.length > 0 && selected.length === shown.length;
+    const rows = shown.map((f) => ({ ...f, isFolder: f.type === 'folder', isFile: f.type !== 'folder', cls: s.sel[f.id] ? 'on' : '',
+      hint: f.type === 'folder' ? 'Doble clic para abrir' : '',
+      open: () => { if (f.type === 'folder') this.go(s.path.concat([f.name])); },
+      toggle: () => this.setState({ sel: { ...this.state.sel, [f.id]: !this.state.sel[f.id] } }),
+      pick: (e) => this.setState({ sel: e && e.ctrlKey ? { ...this.state.sel, [f.id]: !this.state.sel[f.id] } : { [f.id]: true }, menu: null }) }));
+
+    const loc = s.path.map(label).join(' / ');
+    const title = label(s.path[s.path.length - 1]);
+    const parentLoc = s.path.slice(0, -1).map(label).join(' / ') || '—';
+    let det;
+    if (selected.length === 1) {
+      const f = selected[0];
+      const md5 = ((f.id * 2654435761) >>> 0).toString(16).padStart(8, '0') + 'c41d8cd98f00b204e980';
+      det = { title: f.name, sub: f.typeLabel, isFolder: f.type === 'folder', isFile: f.type !== 'folder', type: f.type, ext: f.ext,
+        props: f.type === 'folder'
+          ? [{ k: 'Elementos', v: f.items.toLocaleString('es-CO') }, { k: 'Modificado', v: f.mod }, { k: 'Propietario', v: f.owner }, { k: 'Ubicación', v: loc }]
+          : [{ k: 'Tamaño', v: fmt(f.mb) }, { k: 'Modificado', v: f.mod }, { k: 'Propietario', v: f.owner }, { k: 'Ubicación', v: loc }, { k: 'MD5', v: md5 }] };
+    } else if (selected.length > 1) {
+      const folders = selected.filter((f) => f.type === 'folder').length;
+      det = { title: selected.length + ' elementos', sub: 'Selección múltiple', isFolder: false, isFile: true, type: 'doc', ext: '+' + selected.length,
+        props: [{ k: 'Tamaño de archivos', v: fmt(selected.filter((f) => f.type !== 'folder').reduce((a, f) => a + f.mb, 0)) }, { k: 'Carpetas', v: String(folders) }, { k: 'Archivos', v: String(selected.length - folders) }] };
+    } else {
+      det = { title, sub: sp[s.path[0]] && s.path.length === 1 ? 'Vista' : 'Carpeta', isFolder: true, isFile: false, type: 'folder', ext: '',
+        props: [{ k: 'Elementos', v: String(all.length) }, { k: 'Ubicación', v: parentLoc }] };
+    }
+
+    const sorts = [['name', 'Nombre'], ['mod', 'Fecha de modificación'], ['size', 'Tamaño'], ['type', 'Tipo']]
+      .map(([id, label]) => ({ label, mark: s.sort === id ? '✓' : '', pick: () => this.setState({ sort: id, menu: null }) }));
+    const filters = [['all', 'Todo'], ['folder', 'Carpetas'], ['video', 'Videos'], ['image', 'Imágenes'], ['audio', 'Audio'], ['doc', 'Documentos'], ['archive', 'Comprimidos']]
+      .map(([id, label]) => ({ label, mark: s.filter === id ? '✓' : '',
+        count: id === 'all' ? searched.length : searched.filter((f) => f.type === id).length,
+        pick: () => this.setState({ filter: id, menu: null }) }));
+    const swatches = this.accents().map((x) => ({ hex: s.theme === 'claro' ? x.light.accent : x.dark.accent, label: x.name, cls: s.accent === x.id ? 'on' : '', pick: () => this.setState({ accent: x.id }) }));
+
+    const transfers = s.transfers.map((t) => {
+      const done = (t.mb * t.pct) / 100;
+      const eta = (t.mb - done) / Math.max(t.speed, 1);
+      let meta = 'En cola';
+      if (t.status === 'up') meta = fmt(done) + ' de ' + fmt(t.mb) + ' · ' + t.speed.toFixed(1) + ' MB/s · ' + (eta < 60 ? Math.ceil(eta) + ' s' : Math.ceil(eta / 60) + ' min') + ' restantes';
+      if (t.status === 'paused') meta = 'En pausa · ' + fmt(done) + ' de ' + fmt(t.mb);
+      if (t.status === 'done') meta = 'Completado · ' + fmt(t.mb) + ' · MD5 verificado';
+      return { ...t, pct: t.pct.toFixed(1), pctLabel: Math.floor(t.pct) + '%', meta,
+        isUp: t.status === 'up', isPaused: t.status === 'paused', isDone: t.status === 'done', isQueued: t.status === 'queued',
+        barColor: t.status === 'done' ? 'var(--success)' : t.status === 'paused' ? 'var(--text3)' : 'var(--accent)',
+        actionLabel: t.status === 'up' ? 'Pausar' : t.status === 'paused' ? 'Reanudar' : t.status === 'done' ? 'Completado' : 'En cola',
+        toggle: () => this.setState({ transfers: this.state.transfers.map((x) => x.id !== t.id ? x
+          : { ...x, status: x.status === 'up' ? 'paused' : x.status === 'paused' ? 'up' : x.status, speed: x.status === 'paused' ? 36 : x.speed }) }) };
+    });
+    const speed = s.transfers.filter((t) => t.status === 'up').reduce((a, t) => a + t.speed, 0);
+    const pending = s.transfers.filter((t) => t.status !== 'done').length;
+    const setMenu = (m) => this.setState({ menu: this.state.menu === m ? null : m });
+
+    return {
+      themeCls: { oscuro: 'dark', github: 'gh', claro: 'light' }[s.theme] || 'dark', ac: this.accentVars(s.accent, s.theme),
+      thOscuro: s.theme === 'oscuro' ? 'on' : '', thGithub: s.theme === 'github' ? 'on' : '', thClaro: s.theme === 'claro' ? 'on' : '',
+      setOscuro: () => this.setState({ theme: 'oscuro' }), setGithub: () => this.setState({ theme: 'github' }), setClaro: () => this.setState({ theme: 'claro' }),
+      swatches, accentName: this.accentVars(s.accent, s.theme).name,
+      apOpen: s.menu === 'ap', apCls: s.menu === 'ap' ? 'on' : '', toggleAp: () => setMenu('ap'),
+      sortOpen: s.menu === 'sort', sortCls: s.menu === 'sort' ? 'on' : '', toggleSort: () => setMenu('sort'), sorts,
+      filterOpen: s.menu === 'filter', filterCls: s.menu === 'filter' ? 'on' : '', toggleFilter: () => setMenu('filter'), filters,
+      filtered: s.filter !== 'all',
+      q: s.q, rows, det, title,
+      noMatch: all.length > 0 && rows.length === 0, folderEmpty: all.length === 0,
+      emptyTitle: s.path[0] === '@papelera' ? 'La papelera está vacía' : 'Esta carpeta está vacía',
+      emptyText: sp[s.path[0]] ? 'No hay nada aquí todavía.' : 'Arrastra archivos aquí o usa Subir archivos para añadir contenido.',
+      uploadTarget: sp[s.path[0]] ? 'Mi unidad' : title,
+      crumbs: s.path.slice(0, -1).map((seg, i) => ({ label: label(seg), go: () => this.go(s.path.slice(0, i + 1)) })),
+      nav: Object.fromEntries(NAVKEYS.map((k, i) => ['n' + i, { cls: key === k ? 'on' : '', go: () => { if (key !== k) this.go(k.split('/')); } }])),
+      backOp: s.back.length ? 1 : 0.4, fwdOp: s.fwd.length ? 1 : 0.4,
+      goBack: () => { const b = this.state.back; if (!b.length) return; this.setState({ path: b[b.length - 1], back: b.slice(0, -1), fwd: this.state.fwd.concat([this.state.path]), sel: {}, filter: 'all', q: '', menu: null }); },
+      goFwd: () => { const f = this.state.fwd; if (!f.length) return; this.setState({ path: f[f.length - 1], fwd: f.slice(0, -1), back: this.state.back.concat([this.state.path]), sel: {}, filter: 'all', q: '', menu: null }); },
+      hasSel: selected.length > 0, noOne: selected.length !== 1, allCls: allSel ? 'on' : '',
+      selLabel: selected.length + (selected.length === 1 ? ' seleccionado' : ' seleccionados'),
+      clearSel: () => this.setState({ sel: {} }),
+      detOpen: s.detOpen, detCls: s.detOpen ? 'on' : '', toggleDet: () => this.setState({ detOpen: !this.state.detOpen }),
+      drag: s.drag, tOpen: s.tOpen, tCls: s.tOpen ? 'on' : '', transfers, pending, hasPending: pending > 0,
+      tHeader: pending ? (pending + ' pendientes · ' + speed.toFixed(1) + ' MB/s') : 'Todo subido',
+      onSearch: (e) => this.setState({ q: e.target.value }),
+      toggleAll: () => { const n = {}; if (!allSel) shown.forEach((f) => { n[f.id] = true; }); this.setState({ sel: n }); },
+      toggleT: () => this.setState({ tOpen: !this.state.tOpen, menu: null }),
+      openUpload: () => this.setState({ drag: true, menu: null }),
+      closeDrag: () => this.setState({ drag: false }),
+      onDragEnter: (e) => { e.preventDefault(); if (!this.state.drag) this.setState({ drag: true }); },
+      onDragOver: (e) => { e.preventDefault(); },
+      onDragLeave: (e) => { if (e.target === e.currentTarget) this.setState({ drag: false }); },
+      onDrop: (e) => {
+        e.preventDefault();
+        const list = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+        const added = list.map((f, i) => ({ id: 'd' + Date.now() + i, name: f.name, mb: Math.max(0.5, f.size / 1048576), pct: 0, speed: 0, status: 'queued' }));
+        this.setState({ drag: false, tOpen: true, transfers: added.concat(this.state.transfers) });
+      }
+    };
+  }
+}
+</script>
+<script>
+(function(){
+const props = {};
+const decl = JSON.parse(document.getElementById('dc-props').textContent);
+for (const k in decl) if (k[0] !== '$' && decl[k] && 'default' in decl[k]) props[k] = decl[k].default;
+class DCLogic {
+  constructor(p){ this.props = p; this.state = {}; }
+  setState(u){ const n = typeof u === 'function' ? u(this.state, this.props) : u; this.state = Object.assign({}, this.state, n); schedule(); }
+  forceUpdate(){ schedule(); }
+}
+window.DCLogic = DCLogic;
+const Component = (0, eval)('(function(){' + document.getElementById('dc-logic').textContent + '\n;return Component;})()');
+const inst = new Component(props);
+const tpl = document.getElementById('dc-template').content;
+const root = document.getElementById('root');
+
+function lookup(path, scope){
+  path = path.trim();
+  if (path === 'true') return true; if (path === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+  const parts = path.split('.');
+  let v = scope;
+  for (const p of parts){ if (v == null) return undefined; v = v[p]; }
+  return v;
+}
+const whole = /^\{\{([^}]+)\}\}$/;
+const interp = (str, scope) => str.replace(/\{\{([^}]+)\}\}/g, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+const evName = (n) => ({ doubleclick: 'dblclick' })[n] || n;
+
+function build(node, scope, out){
+  if (node.nodeType === 3){ out.push(document.createTextNode(interp(node.data, scope))); return; }
+  if (node.nodeType !== 1) return;
+  if (node.tagName === 'TEMPLATE'){
+    if (node.hasAttribute('data-for')){
+      const list = lookup(node.getAttribute('list').match(whole)[1], scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      list.forEach((item, i) => { const s = Object.create(scope); s[as] = item; s.$index = i; node.content.childNodes.forEach(c => build(c, s, out)); });
+    } else if (node.hasAttribute('data-if')){
+      if (lookup(node.getAttribute('value').match(whole)[1], scope)) node.content.childNodes.forEach(c => build(c, scope, out));
+    }
+    return;
+  }
+  const el = node.namespaceURI && node.namespaceURI !== 'http://www.w3.org/1999/xhtml' ? document.createElementNS(node.namespaceURI, node.localName) : document.createElement(node.localName);
+  el.__h = {};
+  for (const a of node.attributes){
+    const m = a.value.match(whole);
+    if (/^on[A-Z]/.test(a.name) || /^on[a-z]/.test(a.name) && m){
+      const fn = m ? lookup(m[1], scope) : null;
+      if (typeof fn === 'function') el.__h[evName(a.name.slice(2).toLowerCase())] = fn;
+      continue;
+    }
+    if (m){
+      const v = lookup(m[1], scope);
+      if (a.name === 'value'){ el.__value = v == null ? '' : String(v); el.setAttribute('value', el.__value); continue; }
+      if (v === false || v == null) continue;
+      el.setAttribute(a.name, v === true ? '' : String(v));
+    } else el.setAttribute(a.name, interp(a.value, scope));
+  }
+  const kids = node.tagName === 'TEMPLATE' ? node.content.childNodes : node.childNodes;
+  const arr = []; kids.forEach(c => build(c, scope, arr)); arr.forEach(c => el.appendChild(c));
+  out.push(el);
+}
+function bind(el){
+  el.__bound = el.__bound || {};
+  for (const t in el.__h) if (!el.__bound[t]){ el.__bound[t] = true; el.addEventListener(t, (e) => { const f = el.__h && el.__h[t]; if (f) f(e); }); }
+}
+function hydrate(el){ if (el.nodeType !== 1) return; bind(el); if ('__value' in el) el.value = el.__value; el.childNodes.forEach(hydrate); }
+function patch(parent, old, nu){
+  if (old.nodeType !== nu.nodeType || (old.nodeType === 1 && old.tagName !== nu.tagName)){ parent.replaceChild(nu, old); hydrate(nu); return; }
+  if (old.nodeType === 3){ if (old.data !== nu.data) old.data = nu.data; return; }
+  for (const a of Array.from(old.attributes)) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);
+  for (const a of nu.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+  old.__h = nu.__h; bind(old);
+  if ('__value' in nu && old.value !== nu.__value && document.activeElement !== old) old.value = nu.__value;
+  const oc = Array.from(old.childNodes), nc = Array.from(nu.childNodes);
+  for (let i = 0; i < nc.length; i++){ if (i < oc.length) patch(old, oc[i], nc[i]); else { old.appendChild(nc[i]); hydrate(nc[i]); } }
+  for (let i = nc.length; i < oc.length; i++) old.removeChild(oc[i]);
+}
+let pending = false, mounted = false;
+function render(){
+  pending = false;
+  const vals = inst.renderVals();
+  const out = []; tpl.childNodes.forEach(c => build(c, vals, out));
+  const wrap = document.createElement('div'); out.forEach(n => wrap.appendChild(n));
+  if (!mounted){ out.forEach(n => root.appendChild(n)); hydrate(root); mounted = true; if (inst.componentDidMount) inst.componentDidMount(); return; }
+  const fake = document.createElement('div'); Array.from(wrap.childNodes).forEach(n => fake.appendChild(n));
+  const oc = Array.from(root.childNodes), nc = Array.from(fake.childNodes);
+  for (let i = 0; i < nc.length; i++){ if (i < oc.length) patch(root, oc[i], nc[i]); else { root.appendChild(nc[i]); hydrate(nc[i]); } }
+  for (let i = nc.length; i < oc.length; i++) root.removeChild(oc[i]);
+}
+function schedule(){ if (!pending && mounted){ pending = true; requestAnimationFrame(render); } }
+render();
+})();
+</script>
+</body>
+</html>
