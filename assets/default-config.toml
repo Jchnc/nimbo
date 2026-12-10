@@ -53,3 +53,10 @@ drawing = "png"
 # [oauth]
 # client_id = ""
 # client_secret = ""
+
+[navigation]
+path_suggestions = 8        # folders proposed while typing in the path bar
+link_fetch_depth = 16       # ancestors fetched from Drive for a link to an item the cache lacks
+palette_results = 40        # entries the command palette lists at most
+palette_debounce_ms = 60    # quiet time after a keystroke before the palette searches
+palette_recent = 8          # recently used palette entries listed first
