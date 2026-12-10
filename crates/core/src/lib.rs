@@ -4,6 +4,7 @@
 //! This crate performs no I/O and has no UI dependencies.
 
 mod entry;
+mod file_type;
 mod filter;
 mod format;
 mod id;
@@ -12,6 +13,7 @@ mod sort;
 mod view;
 
 pub use entry::FileEntry;
+pub use file_type::FileType;
 pub use filter::FileFilter;
 pub use format::{DayRelation, Eta, FormattedSize, SizeUnit, day_relation, eta, format_size};
 pub use id::{AccountId, DriveId, FileId};

@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 
-use crate::{FileId, FileKind, extension_label};
+use crate::{FileId, FileKind, FileType, extension_label};
 
 /// A Drive file or folder as stored in the local cache.
 #[derive(Debug, Clone, PartialEq)]
@@ -74,6 +74,16 @@ impl FileEntry {
     /// Whether this entry is a Drive shortcut.
     pub fn is_shortcut(&self) -> bool {
         self.shortcut_target_id.is_some()
+    }
+
+    /// The presentation type of this entry; a shortcut takes the type of its
+    /// target when Drive reported the target's MIME type.
+    pub fn file_type(&self) -> FileType {
+        let mime = self
+            .shortcut_target_mime
+            .as_deref()
+            .unwrap_or(&self.mime_type);
+        FileType::classify(&self.name, mime)
     }
 
     /// Label for the file-type tag; see [`extension_label`].
