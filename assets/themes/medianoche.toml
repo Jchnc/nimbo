@@ -1,0 +1,57 @@
+id = "medianoche"
+name_key = "appearance.themes.medianoche"
+kind = "dark"
+
+[colors]
+bg = "#0e1218"
+panel = "#151a21"
+muted = "#1a2028"
+line = "#1d232c"
+hover = "#222932"
+border = "#2c333d"
+text = "#e2e8ef"
+text2 = "#8d97a2"
+text3 = "#5f6873"        # decorative icons and placeholders only
+inv = "#262d37"
+on_inv = "#e2e8ef"
+inv_hover = "#313946"
+overlay = "rgba(14,18,24,0.93)"
+success = "#4ac26b"
+danger = "#f2726c"
+
+[file_types.archive]
+bg = "#362b16"
+fg = "#e3b341"
+
+[file_types.video]
+bg = "#2a2545"
+fg = "#b9a6f5"
+
+[file_types.audio]
+bg = "#3a2131"
+fg = "#f08fbf"
+
+[file_types.image]
+bg = "#16323a"
+fg = "#72cde0"
+
+[file_types.doc]
+bg = "#172a44"
+fg = "#7fb2f5"
+
+[window]
+close_hover_bg = "#c42b1c"
+close_hover_fg = "#fbfbfc"
+
+# Mini preview shown on the theme card of the appearance popover.
+[preview]
+bg = "#0e1218"
+panel = "#151a21"
+bar = "#2c333d"
+
+[[shadow]]
+x = 0
+y = 18
+blur = 44
+spread = -16
+color = "rgba(1,4,9,0.8)"

@@ -1,0 +1,55 @@
+# Accent palette. Users pick one of these; free-form colors are not allowed.
+# Dark values are shared by the dark themes, light values by the light themes.
+
+# Rules for values derived from every accent.
+[derived.dark]
+on_accent = "#0f1216"       # text drawn on top of the accent
+soft_alpha = 0.15           # accent_soft: accent at this alpha
+border_alpha = 0.40         # accent_border: accent at this alpha
+
+[derived.light]
+on_accent = "#f8f9fa"
+soft_alpha = 0.10
+border_alpha = 0.35
+
+[[accent]]
+id = "celeste"
+name_key = "appearance.accents.celeste"
+dark = { accent = "#60a5fa", accent_text = "#93c5fd" }
+light = { accent = "#2563eb", accent_text = "#1d4ed8" }
+
+[[accent]]
+id = "menta"
+name_key = "appearance.accents.menta"
+dark = { accent = "#34d399", accent_text = "#6ee7b7" }
+light = { accent = "#047857", accent_text = "#065f46" }
+
+[[accent]]
+id = "lavanda"
+name_key = "appearance.accents.lavanda"
+dark = { accent = "#a78bfa", accent_text = "#c4b5fd" }
+light = { accent = "#7c3aed", accent_text = "#6d28d9" }
+
+[[accent]]
+id = "rosa"
+name_key = "appearance.accents.rosa"
+dark = { accent = "#f472b6", accent_text = "#f9a8d4" }
+light = { accent = "#be185d", accent_text = "#9d174d" }
+
+[[accent]]
+id = "mandarina"
+name_key = "appearance.accents.mandarina"
+dark = { accent = "#fb923c", accent_text = "#fdba74" }
+light = { accent = "#c2410c", accent_text = "#9a3412" }
+
+[[accent]]
+id = "ambar"
+name_key = "appearance.accents.ambar"
+dark = { accent = "#fbbf24", accent_text = "#fcd34d" }
+light = { accent = "#b45309", accent_text = "#92400e" }
+
+[[accent]]
+id = "plata"
+name_key = "appearance.accents.plata"
+dark = { accent = "#cbd5e1", accent_text = "#e2e8f0" }
+light = { accent = "#334155", accent_text = "#1e293b" }

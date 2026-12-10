@@ -1,0 +1,11 @@
+# Application metadata. The app name lives here and nowhere else.
+name = "Nimbo"
+id = "io.github.jchnc.nimbo"
+
+# Used by the `directories` crate to resolve per-OS config and data paths.
+qualifier = "io.github"
+organization = "jchnc"
+application = "Nimbo"
+
+repository = "https://github.com/Jchnc/nimbo"
+readme_setup_url = "https://github.com/Jchnc/nimbo#configuration"
