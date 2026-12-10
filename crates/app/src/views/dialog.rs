@@ -78,6 +78,9 @@ impl DialogHost {
                 window,
                 cx,
             ),
+            Dialog::ConfirmTrash { ids, name, bytes } => {
+                confirm_dialog::trash(ids.clone(), name.clone(), *bytes, shell, drive, window, cx)
+            }
         })
     }
 }

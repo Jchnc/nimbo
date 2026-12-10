@@ -42,6 +42,8 @@ pub fn view_to_saved(view: &View) -> SavedView {
         View::SharedWithMe => SavedView::SharedWithMe,
         View::SharedDrives => SavedView::SharedDrives,
         View::Trash => SavedView::Trash,
+        // A maintenance view is not a place to come back to.
+        View::Cleanup => SavedView::MyDrive,
     }
 }
 

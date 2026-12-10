@@ -39,13 +39,14 @@ use crate::ui::metrics;
 const RECENTS_KEY: &str = "palette_recent";
 
 /// The views offered as "Go to …", with the key of their name.
-const PLACES: [(View, &str); 6] = [
+const PLACES: [(View, &str); 7] = [
     (View::MyDriveRoot, "sidebar.my_drive"),
     (View::Recent, "sidebar.recent"),
     (View::Starred, "sidebar.starred"),
     (View::SharedWithMe, "sidebar.shared_with_me"),
     (View::SharedDrives, "sidebar.shared_drives"),
     (View::Trash, "sidebar.trash"),
+    (View::Cleanup, "cleanup.title"),
 ];
 
 const VIEW_MODES: [(ViewMode, &str); 3] = [
@@ -638,6 +639,7 @@ fn icon_of(command: &PaletteCommand) -> IconName {
             View::SharedWithMe => IconName::Users,
             View::SharedDrives => IconName::HardDrive,
             View::Trash => IconName::Trash,
+            View::Cleanup => IconName::Sparkles,
             View::MyDriveRoot | View::Folder(_) => IconName::Cloud,
         },
         PaletteCommand::SwitchAccount(_) => IconName::UserPlus,

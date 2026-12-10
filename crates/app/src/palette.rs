@@ -67,6 +67,7 @@ fn view_name(view: &View) -> &str {
         View::SharedWithMe => "shared_with_me",
         View::SharedDrives => "shared_drives",
         View::Trash => "trash",
+        View::Cleanup => "cleanup",
     }
 }
 

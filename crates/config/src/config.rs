@@ -28,6 +28,8 @@ pub struct Config {
     pub logging: Logging,
     pub state: StateSettings,
     pub loading: Loading,
+    pub drag_out: DragOut,
+    pub cleanup: Cleanup,
     #[serde(default)]
     pub oauth: OAuth,
     pub navigation: Navigation,
@@ -216,6 +218,28 @@ pub struct Navigation {
     pub palette_recent: u32,
 }
 
+/// Dragging files out of the window into other applications.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DragOut {
+    pub enabled: bool,
+    /// Most files a single drag may carry, counting those inside folders.
+    pub max_files: u32,
+    /// Seconds the drop target waits for the file list of a drag, which
+    /// takes a while when folders must be listed from Drive.
+    pub plan_timeout_s: u32,
+}
+
+/// The "Free up space" view.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cleanup {
+    /// Largest files listed.
+    pub largest_limit: u32,
+    /// Duplicate groups listed, biggest reclaimable size first.
+    pub duplicate_groups_limit: u32,
+}
+
 /// Optional OAuth client credentials overriding the build-time ones.
 #[derive(Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -348,6 +372,19 @@ impl Config {
             (
                 "navigation.palette_recent",
                 u64::from(self.navigation.palette_recent),
+            ),
+            ("drag_out.max_files", u64::from(self.drag_out.max_files)),
+            (
+                "drag_out.plan_timeout_s",
+                u64::from(self.drag_out.plan_timeout_s),
+            ),
+            (
+                "cleanup.largest_limit",
+                u64::from(self.cleanup.largest_limit),
+            ),
+            (
+                "cleanup.duplicate_groups_limit",
+                u64::from(self.cleanup.duplicate_groups_limit),
             ),
         ];
         if let Some((key, _)) = positive.iter().find(|(_, value)| *value == 0) {
@@ -521,6 +558,23 @@ mod tests {
         let config = Config::load(Some(user), None).unwrap();
         assert_eq!(config.loading.skeleton_delay_ms, 0);
         assert_eq!(config.loading.skeleton_min_ms, 0);
+    }
+
+    #[test]
+    fn drag_out_and_cleanup_limits_must_be_positive() {
+        let defaults = Config::defaults().unwrap();
+        assert!(defaults.drag_out.enabled);
+        for (user, key) in [
+            ("[drag_out]\nmax_files = 0", "drag_out.max_files"),
+            ("[drag_out]\nplan_timeout_s = 0", "drag_out.plan_timeout_s"),
+            ("[cleanup]\nlargest_limit = 0", "cleanup.largest_limit"),
+            (
+                "[cleanup]\nduplicate_groups_limit = 0",
+                "cleanup.duplicate_groups_limit",
+            ),
+        ] {
+            assert!(err_text(user).contains(key), "{user}");
+        }
     }
 
     #[test]

@@ -50,21 +50,21 @@ const FORMATS: &[(&str, &str)] = &[
 
 /// The format a native file is exported in.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Target {
+pub(crate) struct Target {
     pub extension: String,
     pub mime: &'static str,
 }
 
 /// Whether `mime_type` is a Google-native document that has to be exported
 /// rather than downloaded (folders and shortcuts excluded).
-pub(super) fn is_native(mime_type: &str) -> bool {
+pub(crate) fn is_native(mime_type: &str) -> bool {
     mime_type.starts_with(GOOGLE_APPS_PREFIX)
         && mime_type != FOLDER_MIME
         && mime_type != SHORTCUT_MIME
 }
 
 /// The configured export format for a native `mime_type`.
-pub(super) fn target_for(mime_type: &str, export: &Export) -> Result<Target, TransferError> {
+pub(crate) fn target_for(mime_type: &str, export: &Export) -> Result<Target, TransferError> {
     let format = match mime_type.strip_prefix(GOOGLE_APPS_PREFIX) {
         Some("document") => &export.document,
         Some("spreadsheet") => &export.spreadsheet,

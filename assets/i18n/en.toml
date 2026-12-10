@@ -378,3 +378,46 @@ view_grid = "Grid view"
 theme = "Theme: {name}"
 accent = "Accent: {name}"
 empty_trash = "Empty trash"
+
+[drag_out]
+failed = "Could not drag the files out: {reason}"
+too_many = "Too many files to drag out (at most {limit}). Use Download instead."
+read_failed = "A file could not be read from Google Drive: {reason}"
+
+[drag_out.skipped]
+one = "1 item could not be dragged out"
+other = "{count} items could not be dragged out"
+
+[cleanup]
+title = "Free up space"
+tab_largest = "Largest files"
+tab_duplicates = "Duplicates"
+location = "Location"
+select_copies = "Select copies"
+select_copies_hint = "Ticks every copy but the oldest of each group"
+duplicates_summary = "{size} can be reclaimed"
+copies_each = "{count} copies of {size}"
+group_reclaim = "{size} reclaimable"
+trash = "Move to trash"
+trash_hint = "Files keep using space until you empty the trash."
+empty_largest_title = "No large files"
+empty_largest_text = "The files that take the most space in your drive will show up here."
+empty_duplicates_title = "No duplicates"
+empty_duplicates_text = "Identical files kept in several folders will show up here."
+open_link = "Free up space"
+
+[cleanup.groups]
+one = "1 group of duplicates"
+other = "{count} groups of duplicates"
+
+[cleanup.confirm]
+title = "Move to trash"
+confirm = "Move to trash"
+
+[cleanup.confirm.text]
+one = "{name} will be moved to the trash ({size}). It keeps using space until you empty the trash."
+other = "{count} files will be moved to the trash ({size}). They keep using space until you empty the trash."
+
+[cleanup.largest_summary]
+one = "{size} in your largest file"
+other = "{size} in your {count} largest files"

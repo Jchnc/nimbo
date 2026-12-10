@@ -3,17 +3,20 @@
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, AnyView, App, Context, FontWeight, Hsla, Pixels, Render, Window, div, px, relative,
+    AnyElement, AnyView, App, Context, Entity, FontWeight, Hsla, Pixels, Render, Window, div, px,
+    relative,
 };
-use nimbo_core::FileType;
+use nimbo_core::{FileType, View};
 
 use super::skeleton::{pulsing, text_bar};
+use crate::assets::IconName;
 use crate::drive_model::DriveModel;
 use crate::format::{storage_percent, storage_size, storage_usage};
 use crate::loading::Phase;
 use crate::state::Storage;
 use crate::storage::{Segment, StorageCategory};
-use crate::theme::{Colors, EnvExt};
+use crate::theme::{Colors, Env, EnvExt};
+use crate::ui::components::Icon;
 use crate::ui::metrics;
 
 /// The color of a category: the file-type icon colors, so the bar matches
@@ -52,10 +55,11 @@ fn usage_bar(segments: &[Segment], height: Pixels, colors: &Colors) -> impl Into
 /// The summary and bar for the account's quota. While it is still being read
 /// a placeholder of the same size stands in (blank until its skeleton is due,
 /// so the footer does not move); `None` once it is known to be unavailable.
-pub fn storage_block(drive: &DriveModel, cx: &App) -> Option<AnyElement> {
+pub fn storage_block(model: &Entity<DriveModel>, cx: &App) -> Option<AnyElement> {
+    let drive = model.read(cx);
     let phase = drive.quota_phase();
     match drive.quota() {
-        Some(storage) if phase != Phase::Skeleton => Some(usage_block(storage, drive, cx)),
+        Some(storage) if phase != Phase::Skeleton => Some(usage_block(storage, model, cx)),
         _ if phase == Phase::Idle => None,
         _ => Some(storage_skeleton(phase == Phase::Skeleton, cx)),
     }
@@ -86,11 +90,16 @@ fn storage_skeleton(bars: bool, cx: &App) -> AnyElement {
             relative(metrics::SKELETON_STORAGE_TEXT_SHARE),
             bars,
         ))
-        .child(track);
+        .child(track)
+        .child(
+            text_bar(colors, relative(metrics::SKELETON_STORAGE_LINK_SHARE), bars)
+                .mt(metrics::STORAGE_LINK_MARGIN_TOP),
+        );
     pulsing("skeleton-storage", content).into_any_element()
 }
 
-fn usage_block(storage: Storage, drive: &DriveModel, cx: &App) -> AnyElement {
+fn usage_block(storage: Storage, model: &Entity<DriveModel>, cx: &App) -> AnyElement {
+    let drive = model.read(cx);
     let segments = drive.storage_segments();
     let env = cx.env();
     let colors = env.colors().clone();
@@ -101,8 +110,29 @@ fn usage_block(storage: Storage, drive: &DriveModel, cx: &App) -> AnyElement {
         .text_color(colors.text2)
         .child(div().truncate().child(summary))
         .child(usage_bar(&segments, metrics::STORAGE_BAR_HEIGHT, &colors))
+        .child(cleanup_link(model, env))
         .tooltip(move |_, cx| AnyView::from(cx.new(|_| legend.clone())))
         .into_any_element()
+}
+
+/// Opens the free-up-space view.
+fn cleanup_link(model: &Entity<DriveModel>, env: &Env) -> impl IntoElement {
+    let colors = env.colors();
+    let (model, text, hover) = (model.clone(), colors.text2, colors.text);
+    div()
+        .id("storage-cleanup")
+        .flex()
+        .items_center()
+        .gap(metrics::STORAGE_LINK_GAP)
+        .mt(metrics::STORAGE_LINK_MARGIN_TOP)
+        .cursor_pointer()
+        .text_color(text)
+        .hover(move |style| style.text_color(hover))
+        .child(Icon::new(IconName::Sparkles).size(metrics::ICON_SIZE_SMALL))
+        .child(env.t("cleanup.open_link"))
+        .on_click(move |_, _, cx| {
+            model.update(cx, |drive, cx| drive.navigate(View::Cleanup, cx));
+        })
 }
 
 /// One category of the legend.

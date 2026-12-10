@@ -2,12 +2,14 @@
 
 mod account_menu;
 mod appearance;
+mod cleanup;
 mod command_palette;
 mod confirm_dialog;
 mod content;
 mod context_menu;
 mod details;
 mod dialog;
+mod drag_out;
 mod drag_preview;
 mod drop_overlay;
 mod empty_state;

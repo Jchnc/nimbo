@@ -148,6 +148,7 @@ pub fn drag_source<E: StatefulInteractiveElement>(
             if !selected {
                 drive.update(cx, |drive, cx| drive.click(index, ClickMode::Replace, cx));
             }
+            drive.update(cx, |drive, cx| drive.begin_drag_out(&dragged.ids, cx));
             let label = dragged.name.clone().unwrap_or_else(|| {
                 let count = dragged.ids.len() as u64;
                 cx.env().i18n.plural_with("selection.count", count, &[])

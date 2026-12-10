@@ -157,7 +157,7 @@ fn icon_only(command: Command, in_trash: bool) -> bool {
 }
 
 /// The frame shared by every button of the bar.
-fn bar_button(
+pub(super) fn bar_button(
     id: impl Into<ElementId>,
     env: &Env,
     interactive: bool,

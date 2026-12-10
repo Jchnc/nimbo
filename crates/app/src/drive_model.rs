@@ -12,6 +12,8 @@
 
 mod actions;
 mod breakdown;
+mod cleanup;
+mod drag_out;
 mod load;
 mod locate;
 mod restore;
@@ -31,6 +33,7 @@ use nimbo_core::{
 };
 
 use crate::account_services::AccountServices;
+use crate::cleanup::CleanupTab;
 use crate::listing::pick_sort;
 use crate::loading::{Loader, Phase};
 use crate::navigation::{History, parent_view};
@@ -177,6 +180,10 @@ pub struct DriveModel {
     sequence: u64,
     /// Counts finished sharing changes, so an open dialog knows to read again.
     sharing_revision: u64,
+    /// The entries of the internal drag in progress, for dragging out.
+    outbound: Option<drag_out::Outbound>,
+    /// The list of the free-up-space view.
+    cleanup_tab: CleanupTab,
 }
 
 impl EventEmitter<DriveEvent> for DriveModel {}
@@ -234,6 +241,8 @@ impl DriveModel {
             quota_loader: Loader::new(loading),
             sequence: 0,
             sharing_revision: 0,
+            outbound: None,
+            cleanup_tab: CleanupTab::default(),
         }
     }
 

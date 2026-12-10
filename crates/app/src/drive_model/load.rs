@@ -10,7 +10,7 @@ use nimbo_drive_api::{DriveClient, DriveError, SearchSpec};
 use super::{Arc, ContentsHits, Context, DriveModel, HashSet, LoadError, Status, ToastKind};
 use crate::services::Services;
 use crate::shared_drives;
-use crate::snapshot::{self, Request, Snapshot};
+use crate::snapshot::{self, CleanupRequest, Request, Snapshot};
 use crate::theme::EnvExt;
 
 /// Drive's alias for the My Drive root, for folders the cache has not seen.
@@ -91,6 +91,11 @@ impl DriveModel {
             filters: self.filters.resolve(&Zoned::now()),
             remote_hits: self.current_hits(),
             recent_limit: Self::recent_limit(cx),
+            cleanup: CleanupRequest {
+                tab: self.cleanup_tab,
+                largest_limit: cx.env().config.cleanup.largest_limit,
+                groups_limit: cx.env().config.cleanup.duplicate_groups_limit,
+            },
             open_folders: self.sidebar.expanded(),
         }
     }

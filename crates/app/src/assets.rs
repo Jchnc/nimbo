@@ -104,6 +104,7 @@ icons! {
     X => "x",
     Globe => "globe",
     Lock => "lock",
+    Sparkles => "sparkles",
 }
 
 /// How an icon file is rendered. Encoded into the asset path so [`Assets`]

@@ -24,6 +24,7 @@ nimbo-update.workspace = true
 nimbo-drive-api.workspace = true
 gpui-kit.workspace = true
 anyhow.workspace = true
+bytes = "1"
 futures.workspace = true
 jiff.workspace = true
 reqwest = { workspace = true, features = ["rustls", "http2"] }

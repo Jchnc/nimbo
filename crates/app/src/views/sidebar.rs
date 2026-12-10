@@ -385,7 +385,7 @@ impl Sidebar {
         let env = cx.env();
         let colors = env.colors().clone();
         let popover = self.shell.read(cx).popover();
-        let storage = storage_block(self.drive.read(cx), cx);
+        let storage = storage_block(&self.drive, cx);
         let account = self.accounts.read(cx).active().cloned();
         let (name, email, photo) = account
             .map(|a| (a.name, a.email, a.avatar_url))
@@ -520,6 +520,7 @@ impl Render for Sidebar {
         let more = vec![
             self.view_item(IconName::HardDrive, View::SharedDrives, cx),
             self.view_item(IconName::Trash, View::Trash, cx),
+            self.view_item(IconName::Sparkles, View::Cleanup, cx),
         ];
         let env = cx.env();
         div()

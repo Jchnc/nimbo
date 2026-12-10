@@ -6,7 +6,10 @@ use rusqlite_migration::{M, Migrations};
 use crate::Result;
 
 /// Ordered migrations. Entries are append-only: never edit a released one.
-const STEPS: &[M<'static>] = &[M::up(include_str!("sql/001_init.sql"))];
+const STEPS: &[M<'static>] = &[
+    M::up(include_str!("sql/001_init.sql")),
+    M::up(include_str!("sql/002_cleanup_indexes.sql")),
+];
 
 /// Brings `conn` to the latest schema version. Safe to call on every open.
 pub(crate) fn migrate(conn: &mut Connection) -> Result<()> {
@@ -55,6 +58,33 @@ mod tests {
             })
             .unwrap();
         assert_eq!(value, "v");
+    }
+
+    #[test]
+    fn an_old_database_gains_the_cleanup_indexes() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        Migrations::from_slice(&STEPS[..1])
+            .to_latest(&mut conn)
+            .unwrap();
+        let before: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'idx_files_owned_size'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(before, 0);
+        migrate(&mut conn).unwrap();
+        for index in ["idx_files_owned_size", "idx_files_owned_md5"] {
+            let found: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE name = ?1",
+                    [index],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(found, 1, "missing {index}");
+        }
     }
 
     #[test]
