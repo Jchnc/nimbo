@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use nimbo_core::{FileEntry, FileFilter, SortDirection, SortKey, SortOrder};
+use nimbo_core::{FileEntry, FileFilter, ResolvedFilters, SortDirection, SortKey, SortOrder};
 
 /// Entries matching `search` (case-insensitive substring of the name; blank
 /// matches everything), with the per-filter counts of that set.
@@ -27,6 +27,13 @@ pub fn search_and_count(
         }
     }
     (matching, counts)
+}
+
+/// Keeps the entries that pass the modified and owner filters.
+pub fn apply_filters(entries: &mut Vec<FileEntry>, filters: &ResolvedFilters) {
+    if !filters.is_empty() {
+        entries.retain(|entry| filters.matches(entry));
+    }
 }
 
 /// The order after the user picks `key` (a column header or the sort menu):
@@ -85,6 +92,23 @@ mod tests {
         let (matching, counts) = search_and_count(sample(), "  ");
         assert_eq!(matching.len(), 4);
         assert_eq!(counts[&FileFilter::Videos], 2);
+    }
+
+    #[test]
+    fn modified_and_owner_filters_narrow_the_listing() {
+        let mut mine = FileEntry::new("1", "a.txt", "text/plain");
+        mine.owned_by_me = true;
+        let theirs = FileEntry::new("2", "b.txt", "text/plain");
+        let mut entries = vec![mine, theirs];
+        apply_filters(&mut entries, &ResolvedFilters::default());
+        assert_eq!(entries.len(), 2);
+        let only_mine = ResolvedFilters {
+            owner: Some(nimbo_core::OwnerFilter::Me),
+            ..ResolvedFilters::default()
+        };
+        apply_filters(&mut entries, &only_mine);
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].name, "a.txt");
     }
 
     #[test]

@@ -17,14 +17,14 @@ use gpui_kit::{
 };
 use jiff::Zoned;
 use nimbo_config::ViewMode;
-use nimbo_core::{FileId, SortDirection, SortKey, SortOrder, View};
+use nimbo_core::{FileFilter, FileId, OwnerFilter, SortDirection, SortKey, SortOrder, View};
 
 use super::context_menu::context_menu;
 use super::empty_state::empty_state;
 use super::file_grid::{card_row, layout as grid_layout};
 use super::file_row::{RowContext, RowState, cell, file_row, row_height};
 use super::marquee::Marquee;
-use super::menus::SortMenu;
+use super::menus::{SortMenu, date_label, type_label};
 use super::selection_bar::selection_bar;
 use super::skeleton::skeleton;
 use super::toast::{action_toast, load_error_toast};
@@ -41,7 +41,7 @@ use crate::geometry::Arrangement;
 use crate::list_nav::Step;
 use crate::state::{Popover, ShellState};
 use crate::theme::{Colors, EnvExt};
-use crate::ui::components::{Button, Checkbox, Icon};
+use crate::ui::components::{Button, Checkbox, Chip, Icon};
 use crate::ui::metrics;
 
 /// The columns of the table that can be sorted, left to right.
@@ -506,6 +506,7 @@ impl Render for FileTable {
                 .flex_1()
                 .min_h_0()
                 .px(metrics::TABLE_PADDING_X)
+                .children(self.filter_chips(cx))
                 .children(self.trash_notice(cx))
                 .child(header)
                 .child(body),
@@ -530,6 +531,109 @@ impl Render for FileTable {
 }
 
 impl FileTable {
+    /// Above the listing: one removable chip per active filter, and a note
+    /// while Drive is still answering a search inside files.
+    fn filter_chips(&self, cx: &gpui_kit::App) -> Option<impl IntoElement + use<>> {
+        let drive = self.drive.read(cx);
+        let filters = drive.filters();
+        let type_filter = drive.filter();
+        if type_filter == FileFilter::All && !drive.has_advanced_filters() {
+            return None;
+        }
+        let env = cx.env();
+        let colors = env.colors();
+        let chip = |id: &'static str, label: String, icon: Option<IconName>| {
+            let chip = Chip::new(id, label);
+            match icon {
+                Some(icon) => chip.icon(icon),
+                None => chip,
+            }
+        };
+        let mut chips = Vec::new();
+        if type_filter != FileFilter::All {
+            let model = self.drive.clone();
+            chips.push(
+                chip("chip-type", env.t(type_label(type_filter)), None)
+                    .on_remove(move |_, _, cx| {
+                        model.update(cx, |drive, cx| drive.set_filter(FileFilter::All, cx))
+                    })
+                    .into_any_element(),
+            );
+        }
+        if let Some(preset) = filters.modified {
+            let model = self.drive.clone();
+            chips.push(
+                chip(
+                    "chip-modified",
+                    env.t(date_label(preset)),
+                    Some(IconName::Clock),
+                )
+                .on_remove(move |_, _, cx| {
+                    model.update(cx, |drive, cx| drive.set_modified(None, cx))
+                })
+                .into_any_element(),
+            );
+        }
+        if let Some(owner) = filters.owner {
+            let label = match owner {
+                OwnerFilter::Me => "advanced_filter.owner_chip_me",
+                OwnerFilter::Others => "advanced_filter.owner_chip_others",
+            };
+            let model = self.drive.clone();
+            chips.push(
+                chip("chip-owner", env.t(label), Some(IconName::Users))
+                    .on_remove(move |_, _, cx| {
+                        model.update(cx, |drive, cx| drive.set_owner(None, cx))
+                    })
+                    .into_any_element(),
+            );
+        }
+        if drive.in_contents() {
+            let model = self.drive.clone();
+            chips.push(
+                chip(
+                    "chip-contents",
+                    env.t("advanced_filter.in_contents_chip"),
+                    Some(IconName::Search),
+                )
+                .on_remove(move |_, _, cx| {
+                    model.update(cx, |drive, cx| drive.set_in_contents(false, cx))
+                })
+                .into_any_element(),
+            );
+        }
+        let model = self.drive.clone();
+        Some(
+            div()
+                .flex()
+                .flex_none()
+                .flex_wrap()
+                .items_center()
+                .gap(metrics::CHIPS_BAR_GAP)
+                .mt(metrics::CHIPS_BAR_MARGIN_TOP)
+                .mb(metrics::CHIPS_BAR_MARGIN_BOTTOM)
+                .children(chips)
+                .child(
+                    div()
+                        .id("clear-filters")
+                        .cursor_pointer()
+                        .text_size(metrics::FONT_SIZE_SMALL)
+                        .text_color(colors.accent_text)
+                        .hover(|style| style.underline())
+                        .child(env.t("advanced_filter.clear"))
+                        .on_click(move |_, _, cx| {
+                            model.update(cx, |drive, cx| drive.clear_filters(cx))
+                        }),
+                )
+                .children(drive.contents_pending().then(|| {
+                    div()
+                        .text_size(metrics::FONT_SIZE_SMALL)
+                        .text_color(colors.text3)
+                        .child(env.t("advanced_filter.searching"))
+                })),
+        )
+    }
+
     /// Above a non-empty trash: how long items stay there, and "Empty trash".
     fn trash_notice(&self, cx: &gpui_kit::App) -> Option<impl IntoElement + use<>> {
         let drive = self.drive.read(cx);

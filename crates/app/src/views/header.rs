@@ -5,7 +5,6 @@ use gpui_kit::{
     deferred, div, px, relative,
 };
 use nimbo_config::ViewMode;
-use nimbo_core::FileFilter;
 use nimbo_platform::shortcut_label;
 
 use super::close_on_outside_press;
@@ -445,7 +444,7 @@ impl Header {
     }
 
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let filtered = self.drive.read(cx).filter() != FileFilter::All;
+        let filtered = self.drive.read(cx).is_filtered();
         let state = self.shell.read(cx);
         let details_open = state.details_open();
         let pending = TransfersModel::global(cx).read(cx).pending();

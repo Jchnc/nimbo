@@ -2,14 +2,16 @@
 //! files, from the API for shared drives and for searches the cache cannot
 //! answer yet.
 
+use jiff::Zoned;
 use nimbo_cache::{CacheError, SyncError};
-use nimbo_core::{FileEntry, FileId, View};
-use nimbo_drive_api::{DriveClient, DriveError};
+use nimbo_core::{EntryFilters, FileEntry, FileFilter, FileId, View};
+use nimbo_drive_api::{DriveClient, DriveError, SearchSpec};
 
-use super::{Context, DriveModel, HashSet, LoadError, Status};
+use super::{Arc, ContentsHits, Context, DriveModel, HashSet, LoadError, Status, ToastKind};
 use crate::services::Services;
 use crate::shared_drives;
 use crate::snapshot::{self, Request, Snapshot};
+use crate::theme::EnvExt;
 
 /// Drive's alias for the My Drive root, for folders the cache has not seen.
 const ROOT_ALIAS: &str = "root";
@@ -25,7 +27,29 @@ enum Source {
 enum Remote {
     Drives,
     Folder { id: FileId, drive_root: bool },
-    Search(String),
+    Search(SearchSpec),
+}
+
+/// A whole-drive search inside file contents, which only Drive can answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct ContentsSearch {
+    query: String,
+    filters: EntryFilters,
+}
+
+impl ContentsSearch {
+    /// The query for Drive. The type filter stays local so the menu's counts
+    /// cover every type.
+    fn spec(&self) -> SearchSpec {
+        let resolved = self.filters.resolve(&Zoned::now());
+        SearchSpec {
+            text: self.query.clone(),
+            in_contents: true,
+            kind: FileFilter::All,
+            modified_after: resolved.modified_after,
+            owner: resolved.owner,
+        }
+    }
 }
 
 impl From<&DriveError> for LoadError {
@@ -52,7 +76,7 @@ async fn fetch(client: &DriveClient, remote: &Remote) -> Result<Vec<FileEntry>, 
         Remote::Folder { id, drive_root } => {
             shared_drives::list_folder(client, id, *drive_root).await
         }
-        Remote::Search(query) => shared_drives::search(client, query).await,
+        Remote::Search(spec) => shared_drives::search(client, spec).await,
     }
 }
 
@@ -64,6 +88,8 @@ impl DriveModel {
             sort: self.sort,
             search: self.search.clone(),
             everywhere: self.everywhere.clone(),
+            filters: self.filters.resolve(&Zoned::now()),
+            remote_hits: self.current_hits(),
             recent_limit: Self::recent_limit(cx),
             open_folders: self.sidebar.expanded(),
         }
@@ -74,7 +100,15 @@ impl DriveModel {
             && !self.initial_sync_done
             && self.synced
         {
-            return Source::Remote(Remote::Search(query.clone()));
+            let search = ContentsSearch {
+                query: query.clone(),
+                filters: self.filters,
+            };
+            let spec = SearchSpec {
+                in_contents: self.in_contents,
+                ..search.spec()
+            };
+            return Source::Remote(Remote::Search(spec));
         }
         match self.view() {
             View::SharedDrives => Source::Remote(Remote::Drives),
@@ -83,6 +117,86 @@ impl DriveModel {
                 drive_root: self.registry.is_drive_root(id),
             }),
             _ => Source::Cache,
+        }
+    }
+
+    /// What Drive answered for the search that is on screen, if it did.
+    fn current_hits(&self) -> Arc<Vec<FileEntry>> {
+        match (&self.contents_hits, self.contents_search()) {
+            (Some(hits), Some(search)) if hits.search == search => hits.entries.clone(),
+            _ => Arc::default(),
+        }
+    }
+
+    /// The search inside contents the user asked for, once the cache is the
+    /// source of the listing (before that Drive answers every search).
+    fn contents_search(&self) -> Option<ContentsSearch> {
+        let query = self.everywhere.as_ref()?;
+        (self.in_contents && self.synced).then(|| ContentsSearch {
+            query: query.clone(),
+            filters: self.filters,
+        })
+    }
+
+    /// Asks Drive for the matches inside contents, once per search.
+    fn fetch_contents(
+        &mut self,
+        account: &Arc<crate::account_services::AccountServices>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(search) = self.contents_search() else {
+            self.contents_pending = None;
+            return;
+        };
+        let answered = self
+            .contents_hits
+            .as_ref()
+            .is_some_and(|hits| hits.search == search);
+        if answered || self.contents_pending.as_ref() == Some(&search) {
+            return;
+        }
+        self.contents_pending = Some(search.clone());
+        let client = account.client().clone();
+        let spec = search.spec();
+        let session = self.session;
+        let found = cx
+            .global::<Services>()
+            .spawn(async move { shared_drives::search(&client, &spec).await });
+        cx.spawn(async move |this, cx| {
+            let Ok(result) = found.await else { return };
+            this.update(cx, |this, cx| {
+                this.contents_loaded(session, search, result, cx)
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn contents_loaded(
+        &mut self,
+        session: u64,
+        search: ContentsSearch,
+        result: Result<Vec<FileEntry>, DriveError>,
+        cx: &mut Context<Self>,
+    ) {
+        if session != self.session || self.contents_pending.as_ref() != Some(&search) {
+            return;
+        }
+        self.contents_pending = None;
+        match result {
+            Ok(entries) => {
+                self.contents_hits = Some(ContentsHits {
+                    search,
+                    entries: Arc::new(entries),
+                });
+                self.reload(cx);
+            }
+            Err(error) => {
+                tracing::warn!(%error, "could not search file contents on Drive");
+                let text = cx.env().t("advanced_filter.contents_failed");
+                self.show_toast(ToastKind::Error, text, cx);
+            }
         }
     }
 
@@ -106,6 +220,7 @@ impl DriveModel {
                         .ok();
                 })
                 .detach();
+                self.fetch_contents(&account, cx);
             }
             Source::Remote(remote) => {
                 let client = account.client().clone();
