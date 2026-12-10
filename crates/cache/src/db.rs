@@ -15,6 +15,15 @@ use crate::{CacheError, Result};
 /// Milliseconds SQLite waits on a locked database before failing.
 const BUSY_TIMEOUT_MS: u64 = 5_000;
 
+/// Size of each connection's page cache in KiB (64 MiB).
+///
+/// Encrypted pages are decrypted on every read from disk, so a cache large
+/// enough for a whole account keeps repeated scans (name search, the cleanup
+/// queries, the folder list) at plain-database speed: measured with the
+/// `bench_encryption` example, 3x to 6x slower without it, within noise with
+/// it. SQLite allocates the cache lazily, so small accounts use far less.
+const PAGE_CACHE_KIB: i64 = 64 * 1024;
+
 /// Handle to one account's cache database.
 ///
 /// Cloning is cheap and clones share the connections. The synchronous methods
@@ -128,6 +137,7 @@ fn lock(mutex: &Mutex<Connection>) -> MutexGuard<'_, Connection> {
 fn configure(conn: &Connection) -> Result<()> {
     conn.busy_timeout(std::time::Duration::from_millis(BUSY_TIMEOUT_MS))?;
     conn.pragma_update(None, "temp_store", "MEMORY")?;
+    conn.pragma_update(None, "cache_size", -PAGE_CACHE_KIB)?;
     conn.create_scalar_function(
         crate::sql::CONTAINS_FN,
         2,
