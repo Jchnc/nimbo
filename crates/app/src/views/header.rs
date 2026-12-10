@@ -5,6 +5,7 @@ use gpui_kit::{
     deferred, div, px, relative,
 };
 use nimbo_config::ViewMode;
+use nimbo_core::View;
 use nimbo_platform::shortcut_label;
 
 use super::close_on_outside_press;
@@ -449,7 +450,9 @@ impl Header {
     }
 
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let filtered = self.drive.read(cx).is_filtered();
+        let drive = self.drive.read(cx);
+        let filtered = drive.is_filtered();
+        let listing = is_listing(drive.view());
         let state = self.shell.read(cx);
         let details_open = state.details_open();
         let pending = TransfersModel::global(cx).read(cx).pending();
@@ -466,8 +469,9 @@ impl Header {
             .flex_none()
             .items_center()
             .gap(metrics::HEADER_GAP)
-            .child(self.view_switcher(cx))
-            .child(filter)
+            .when(listing, |bar| {
+                bar.child(self.view_switcher(cx)).child(filter)
+            })
             .child(
                 IconButton::new("details", IconName::PanelRight)
                     .selected(details_open)
@@ -489,6 +493,12 @@ impl Header {
                     .children((pending > 0).then(|| CountBadge::new(pending).into_any_element())),
             )
     }
+}
+
+/// Whether `view` is a file listing, the only kind search, view modes and
+/// filters apply to; the free-up-space view has its own list.
+fn is_listing(view: &View) -> bool {
+    !matches!(view, View::Cleanup)
 }
 
 /// How wide each part of the location is drawn, in pixels.
@@ -595,7 +605,9 @@ impl Render for Header {
                     .gap(metrics::HEADER_GAP)
                     .child(self.history_buttons(cx))
                     .child(self.location_or_editor(window, cx))
-                    .child(self.search_box(cx.env(), self.path_editor.read(cx).is_open()))
+                    .when(is_listing(self.drive.read(cx).view()), |bar| {
+                        bar.child(self.search_box(cx.env(), self.path_editor.read(cx).is_open()))
+                    })
                     .child(self.controls(cx)),
             )
             .child(WindowControls);
