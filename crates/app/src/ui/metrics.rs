@@ -607,7 +607,7 @@ pub const SWITCH_KNOB: Pixels = px(14.);
 /// The Nimbo mark above the lock card's identity block.
 pub const LOCK_CARD_WIDTH: Pixels = px(380.);
 pub const LOCK_CARD_PADDING: Pixels = px(32.);
-pub const LOCK_CARD_GAP: Pixels = px(16.);
+pub const LOCK_CARD_GAP: Pixels = px(20.);
 /// Between the avatar and the name, and between the name and the email.
 pub const LOCK_IDENTITY_GAP: Pixels = px(8.);
 pub const AVATAR_SIZE_LOCK: Pixels = px(56.);
@@ -641,12 +641,12 @@ pub const LOCK_SHAKE_DURATION: std::time::Duration = std::time::Duration::from_m
 pub const ICON_SIZE_FOOTER_LOCK: Pixels = px(15.);
 /// Security dialog.
 pub const SECURITY_WIDTH: Pixels = px(500.);
-pub const SECURITY_BODY_MAX_HEIGHT: Pixels = px(430.);
-pub const SECURITY_SECTION_GAP: Pixels = px(14.);
+pub const SECURITY_BODY_MAX_HEIGHT: Pixels = px(480.);
+pub const SECURITY_SECTION_GAP: Pixels = px(18.);
 pub const SECURITY_ROW_GAP: Pixels = px(12.);
-pub const SECURITY_ROW_MIN_HEIGHT: Pixels = px(40.);
-pub const SECURITY_ROW_PADDING_Y: Pixels = px(6.);
-pub const SECURITY_GROUP_PADDING: Pixels = px(14.);
+pub const SECURITY_ROW_MIN_HEIGHT: Pixels = px(44.);
+pub const SECURITY_ROW_PADDING_Y: Pixels = px(10.);
+pub const SECURITY_GROUP_PADDING: Pixels = px(16.);
 pub const SECURITY_FIELDS_GAP: Pixels = px(10.);
 pub const SECURITY_HEADER_ICON_SIZE: Pixels = px(40.);
 pub const SECURITY_HEADER_ICON_RADIUS: Pixels = px(12.);
