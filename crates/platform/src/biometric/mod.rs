@@ -51,7 +51,11 @@ mod wrap;
 #[path = "windows.rs"]
 mod backend;
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+#[path = "macos.rs"]
+mod backend;
+
+#[cfg(not(any(windows, target_os = "macos")))]
 #[path = "unsupported.rs"]
 mod backend;
 
