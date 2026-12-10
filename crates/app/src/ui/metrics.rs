@@ -191,6 +191,8 @@ pub const SWATCH_BORDER: Pixels = px(2.);
 pub const PANEL_MARGIN_RIGHT: Pixels = px(10.);
 pub const PANEL_MARGIN_BOTTOM: Pixels = px(10.);
 pub const TABLE_PADDING_X: Pixels = px(8.);
+/// Room kept free at the right of the list for its scrollbar thumb.
+pub const SCROLLBAR_GUTTER: Pixels = px(12.);
 pub const TABLE_HEADER_HEIGHT: Pixels = px(36.);
 pub const TABLE_CELL_PADDING_X: Pixels = px(12.);
 pub const CHECKBOX_SIZE: Pixels = px(16.);

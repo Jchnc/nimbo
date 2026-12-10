@@ -326,5 +326,8 @@ pub fn sync_component_theme(cx: &mut App) {
         theme.colors.primary_foreground = hsla(on_accent);
         theme.colors.danger = hsla(c.danger);
         theme.colors.success = hsla(c.success);
+        theme.colors.scrollbar = gpui_kit::transparent_black();
+        theme.colors.scrollbar_thumb = hsla(c.scrollbar_thumb);
+        theme.colors.scrollbar_thumb_hover = hsla(c.scrollbar_thumb_hover);
     });
 }

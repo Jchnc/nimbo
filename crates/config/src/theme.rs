@@ -33,6 +33,9 @@ pub struct ThemeColors {
     pub overlay: Rgba,
     /// Dims the window behind a dialog.
     pub backdrop: Rgba,
+    /// Scrollbar thumb at rest and under the pointer.
+    pub scrollbar_thumb: Rgba,
+    pub scrollbar_thumb_hover: Rgba,
     pub success: Rgba,
     pub danger: Rgba,
 }

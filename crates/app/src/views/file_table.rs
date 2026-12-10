@@ -9,6 +9,7 @@ use std::ops::Range;
 
 use gpui_kit::Focusable as _;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Entity, FocusHandle, FontWeight, MouseButton, ScrollStrategy,
@@ -168,7 +169,7 @@ impl FileTable {
             },
             ViewMode::Grid => {
                 let width = self.marquee.read(cx).width().unwrap_or(FALLBACK_WIDTH);
-                Arrangement::Grid(grid_layout(width))
+                Arrangement::Grid(grid_layout(width - f32::from(metrics::SCROLLBAR_GUTTER)))
             }
         }
     }
@@ -257,6 +258,7 @@ impl FileTable {
             .flex_none()
             .items_center()
             .h(metrics::TABLE_HEADER_HEIGHT)
+            .pr(metrics::SCROLLBAR_GUTTER)
             .border_b_1()
             .border_color(colors.border)
             .bg(colors.panel)
@@ -455,6 +457,7 @@ impl Render for FileTable {
                 }),
             )
             .track_scroll(&self.scroll)
+            .pr(metrics::SCROLLBAR_GUTTER)
             .size_full()
             .into_any_element()
         } else {
@@ -481,7 +484,10 @@ impl Render for FileTable {
             })
             .child(body)
             .child(Marquee::tracker(&marquee))
-            .children(marquee.read(cx).overlay(env.colors()));
+            .children(marquee.read(cx).overlay(env.colors()))
+            .children(
+                (count > 0).then(|| Scrollbar::vertical(&self.scroll).mode(ScrollbarMode::Always)),
+            );
         let header = match mode {
             ViewMode::Grid => self.grid_toolbar(cx).into_any_element(),
             ViewMode::Table | ViewMode::Compact => self.header(cx).into_any_element(),

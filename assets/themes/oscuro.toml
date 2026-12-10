@@ -17,6 +17,8 @@ on_inv = "#e4e6ea"
 inv_hover = "#363b45"
 overlay = "rgba(17,19,22,0.93)"
 backdrop = "rgba(0,0,0,0.4)"          # dimming behind dialogs
+scrollbar_thumb = "rgba(155,161,172,0.32)"
+scrollbar_thumb_hover = "rgba(155,161,172,0.56)"
 success = "#4cc38a"
 danger = "#f07b7b"
 
