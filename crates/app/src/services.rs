@@ -71,6 +71,12 @@ impl Services {
         self.auth.as_ref()
     }
 
+    /// A handle to the runtime, for blocking code on its own thread (such as
+    /// the native drag) that must call into async APIs.
+    pub fn handle(&self) -> Handle {
+        self.handle.clone()
+    }
+
     pub fn http(&self) -> &reqwest::Client {
         &self.http
     }

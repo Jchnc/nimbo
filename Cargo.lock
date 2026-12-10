@@ -4564,6 +4564,7 @@ name = "nimbo"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "bytes",
  "futures",
  "gpui-kit",
  "jiff 0.2.46",

@@ -2,6 +2,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Window, div};
 
 use super::details::details_panel;
+use super::drag_out::drag_out_watcher;
 use super::drop_overlay::{DropOverlay, accept_file_drops};
 use super::file_table::FileTable;
 use super::transfers::TransfersPanel;
@@ -62,6 +63,7 @@ impl Render for Content {
             .bg(colors.panel)
             .overflow_hidden()
             .child(self.table.clone())
+            .child(drag_out_watcher(&self.drive))
             .when(state.details_open(), |panel| {
                 panel.child(details_panel(self.drive.read(cx), env))
             })

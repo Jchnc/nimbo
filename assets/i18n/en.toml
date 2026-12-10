@@ -329,3 +329,12 @@ other = "Other"
 free = "Free"
 of_total = "of {total}"
 percent_used = "{value}% used"
+
+[drag_out]
+failed = "Could not drag the files out: {reason}"
+too_many = "Too many files to drag out (at most {limit}). Use Download instead."
+read_failed = "A file could not be read from Google Drive: {reason}"
+
+[drag_out.skipped]
+one = "1 item could not be dragged out"
+other = "{count} items could not be dragged out"

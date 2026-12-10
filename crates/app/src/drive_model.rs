@@ -12,6 +12,7 @@
 
 mod actions;
 mod breakdown;
+mod drag_out;
 mod load;
 mod select;
 mod sharing;
@@ -137,6 +138,8 @@ pub struct DriveModel {
     sequence: u64,
     /// Counts finished sharing changes, so an open dialog knows to read again.
     sharing_revision: u64,
+    /// The entries of the internal drag in progress, for dragging out.
+    outbound: Option<drag_out::Outbound>,
 }
 
 impl EventEmitter<DriveEvent> for DriveModel {}
@@ -184,6 +187,7 @@ impl DriveModel {
             renaming: None,
             sequence: 0,
             sharing_revision: 0,
+            outbound: None,
         }
     }
 

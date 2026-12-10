@@ -329,3 +329,12 @@ other = "Otros"
 free = "Libre"
 of_total = "de {total}"
 percent_used = "{value} % usado"
+
+[drag_out]
+failed = "No se pudieron arrastrar los archivos: {reason}"
+too_many = "Demasiados archivos para arrastrar (máximo {limit}). Usa Descargar."
+read_failed = "No se pudo leer un archivo de Google Drive: {reason}"
+
+[drag_out.skipped]
+one = "1 elemento no se pudo arrastrar"
+other = "{count} elementos no se pudieron arrastrar"

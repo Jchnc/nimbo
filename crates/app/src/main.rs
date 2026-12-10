@@ -10,6 +10,7 @@ mod bootstrap;
 mod commands;
 #[cfg(debug_assertions)]
 mod dev_fixture;
+mod drag_out;
 mod dragging;
 mod drive_model;
 mod folder_tree;
