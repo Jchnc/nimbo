@@ -22,6 +22,7 @@ nimbo-cache = { path = "crates/cache" }
 nimbo-transfer = { path = "crates/transfer" }
 nimbo-platform = { path = "crates/platform" }
 nimbo-update = { path = "crates/update" }
+nimbo-vault = { path = "crates/vault" }
 
 # UI. gpui-kit pins a matching GPUI snapshot (gpui-pre =0.3.16) and gpui-component 0.13.0.
 gpui-kit = "=0.13.0"
@@ -47,6 +48,13 @@ keyring = "4.2"
 rand = "0.10"
 sha2 = "0.11"
 base64 = "0.23"
+zeroize = "1"
+getrandom = "0.4"
+
+# Cryptography (RustCrypto)
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
+hkdf = "0.13"
 
 # Logging
 tracing = "0.1"

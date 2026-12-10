@@ -36,6 +36,12 @@ cargo test --workspace
 Install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the
 "Desktop development with C++" workload and a Windows SDK, then build as above.
 
+The cache is encrypted with SQLCipher, which builds a vendored OpenSSL. That needs a native Windows
+Perl on the `PATH` ahead of the one that ships with Git ([Strawberry Perl](https://strawberryperl.com/);
+the one in Git's `usrin` cannot configure an MSVC build). Install [NASM](https://www.nasm.us/) as well
+to get OpenSSL's assembly implementations: without it the build still works but decryption of a large
+cache is about twice as slow.
+
 ### Ubuntu
 
 ```sh

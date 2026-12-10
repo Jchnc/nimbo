@@ -600,7 +600,7 @@ impl Inner {
                     };
                 }
                 Some(Err(error)) => {
-                    warn!(%id, %error, "transfer failed");
+                    warn!(%id, error = %error.redacted(), "transfer failed");
                     record.status = TransferStatus::Error;
                     record.error = Some(error.to_string());
                     if matches!(error, TransferError::ChecksumMismatch { .. }) {

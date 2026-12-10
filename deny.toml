@@ -32,6 +32,13 @@ allow = [
     "CC0-1.0",
 ]
 
+# SQLCipher (BSD-3-Clause) and SQLite (public domain, the "blessing") are what the cache is built
+# from. The crate also lists WTFPL for the libtomcrypt provider it bundles; our build uses OpenSSL
+# instead and does not compile libtomcrypt. Both are permissive; the exception is limited to this crate.
+[[licenses.exceptions]]
+crate = "sqlcipher-src"
+allow = ["blessing", "WTFPL"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "allow"
