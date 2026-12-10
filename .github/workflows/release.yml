@@ -37,6 +37,11 @@ jobs:
           }
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # Strawberry Perl ships with the runner; NASM gives the vendored OpenSSL
+      # its AES-NI code, which keeps the encrypted cache fast.
+      - name: Install NASM
+        uses: ilammy/setup-nasm@v1
+
       - name: Install WiX Toolset
         shell: pwsh
         run: |
