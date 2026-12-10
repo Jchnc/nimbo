@@ -29,7 +29,11 @@ enum Source {
 
 impl Source {
     fn reader(&mut self) -> io::Result<&mut dyn ContentReader> {
-        if let Self::Pending(open) = std::mem::replace(self, Self::Failed(io::ErrorKind::Other)) {
+        if matches!(self, Self::Pending(_)) {
+            let Self::Pending(open) = std::mem::replace(self, Self::Failed(io::ErrorKind::Other))
+            else {
+                return Err(io::Error::other("the file was not opened"));
+            };
             *self = match open() {
                 Ok(reader) => Self::Open(reader),
                 Err(error) => Self::Failed(error.kind()),

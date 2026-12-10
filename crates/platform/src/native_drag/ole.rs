@@ -14,6 +14,7 @@ use windows::Win32::System::Com::IDataObject;
 use windows::Win32::System::Ole::{
     DROPEFFECT_COPY, DROPEFFECT_NONE, DoDragDrop, IDropSource, OleInitialize, OleUninitialize,
 };
+use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
 
 use super::object::DragData;
@@ -28,17 +29,30 @@ pub(super) fn start(provider: Arc<dyn DragProvider>, finished: Finished) -> Resu
     // loop needs the capture for itself.
     // SAFETY: plain Win32 call; failing (no capture held) is harmless.
     let _ = unsafe { ReleaseCapture() };
+    // SAFETY: plain Win32 call without arguments.
+    let ui_thread = unsafe { GetCurrentThreadId() };
     thread::Builder::new()
         .name("nimbo-drag-out".to_owned())
-        .spawn(move || finished(run(provider)))
+        .spawn(move || finished(run(provider, ui_thread)))
         .map(drop)
         .map_err(|error| Error::Drag(error.to_string()))
 }
 
-fn run(provider: Arc<dyn DragProvider>) -> Result<DragEnd> {
+fn run(provider: Arc<dyn DragProvider>, ui_thread: u32) -> Result<DragEnd> {
     // SAFETY: balanced with `OleUninitialize` below, on the same thread.
     unsafe { OleInitialize(None) }.map_err(|error| Error::Drag(error.to_string()))?;
+    // Sharing the input state with the UI thread lets this thread take the
+    // mouse capture the drag loop needs, as the press happened over there.
+    // SAFETY: plain Win32 call without arguments.
+    let worker = unsafe { GetCurrentThreadId() };
+    // SAFETY: plain Win32 call on thread ids; a failed attach only means the
+    // drag may not track the pointer outside the window.
+    let attached = unsafe { AttachThreadInput(worker, ui_thread, true) }.as_bool();
     let end = drag(provider);
+    if attached {
+        // SAFETY: undoes the attach above.
+        let _ = unsafe { AttachThreadInput(worker, ui_thread, false) };
+    }
     // SAFETY: pairs the successful `OleInitialize` above.
     unsafe { OleUninitialize() };
     end
