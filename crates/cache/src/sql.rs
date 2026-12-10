@@ -72,15 +72,18 @@ pub(crate) const SET_STATE: &str = "INSERT INTO sync_state (key, value) VALUES (
      ON CONFLICT(key) DO UPDATE SET value = excluded.value";
 pub(crate) const DELETE_STATE: &str = "DELETE FROM sync_state WHERE key = ?1";
 
-pub(crate) const INSERT_TRANSFER: &str = "INSERT INTO transfers (kind, local_path, \
-remote_parent_id, remote_file_id, name, total_bytes, done_bytes, session_uri, status, error, \
-created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, NULL, ?7, NULL, ?8, ?8)";
 pub(crate) const TRANSFER_COLUMNS: &str = "id, kind, local_path, remote_parent_id, \
 remote_file_id, name, total_bytes, done_bytes, session_uri, status, error, created_at, updated_at";
-pub(crate) const UPDATE_TRANSFER_PROGRESS: &str = "UPDATE transfers SET done_bytes = ?2, \
-session_uri = COALESCE(?3, session_uri), updated_at = ?4 WHERE id = ?1";
-pub(crate) const UPDATE_TRANSFER_STATUS: &str =
-    "UPDATE transfers SET status = ?2, error = ?3, updated_at = ?4 WHERE id = ?1";
-pub(crate) const UPDATE_TRANSFER_REMOTE_FILE: &str =
-    "UPDATE transfers SET remote_file_id = ?2, updated_at = ?3 WHERE id = ?1";
+
+/// Inserts a transfer under its own id, or overwrites the mutable columns of
+/// the existing row. `created_at` is kept.
+pub(crate) const UPSERT_TRANSFER: &str = "INSERT INTO transfers (id, kind, local_path, \
+remote_parent_id, remote_file_id, name, total_bytes, done_bytes, session_uri, status, error, \
+created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) \
+ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, local_path = excluded.local_path, \
+remote_parent_id = excluded.remote_parent_id, remote_file_id = excluded.remote_file_id, \
+name = excluded.name, total_bytes = excluded.total_bytes, done_bytes = excluded.done_bytes, \
+session_uri = excluded.session_uri, status = excluded.status, error = excluded.error, \
+updated_at = excluded.updated_at";
+
 pub(crate) const DELETE_TRANSFER: &str = "DELETE FROM transfers WHERE id = ?1";

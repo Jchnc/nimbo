@@ -3,7 +3,7 @@
 //! [`CacheDb`] answers every listing the UI needs from local data;
 //! [`SyncEngine`] keeps it current in the background and reports what changed
 //! through [`SyncEvent`]s. Optimistic edits and the transfer queue persist in
-//! the same database.
+//! the same database; [`CacheDb`] implements [`nimbo_transfer::SessionStore`].
 
 mod db;
 mod error;
@@ -11,10 +11,10 @@ mod events;
 mod files;
 mod migrations;
 mod queries;
+mod session_store;
 mod sql;
 mod state;
 mod sync;
-mod transfers;
 
 #[cfg(test)]
 mod tests;
@@ -28,4 +28,3 @@ pub use files::AppliedChanges;
 pub use queries::{DEFAULT_RECENT_LIMIT, ListOptions};
 pub use state::keys as state_keys;
 pub use sync::{SyncConfig, SyncEngine};
-pub use transfers::{NewTransfer, TransferId, TransferKind, TransferRecord, TransferStatus};
