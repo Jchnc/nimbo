@@ -133,6 +133,7 @@ impl DriveModel {
     pub(super) fn refresh_info(&mut self, cx: &mut Context<Self>) {
         if self.selection.len() != 1 {
             self.info = None;
+            self.details_loader.end(cx);
             return;
         }
         let selected = self.selected();
@@ -141,16 +142,20 @@ impl DriveModel {
         };
         let entry = (*entry).clone();
         if self.info.as_ref().is_some_and(|info| info.id == entry.id) {
+            self.details_loader.end(cx);
             return;
         }
         self.info = None;
         if self.is_remote_view() {
             self.info = Some(self.remote_info(&entry));
+            self.details_loader.end(cx);
             return;
         }
         let Some(account) = self.account.clone() else {
+            self.details_loader.end(cx);
             return;
         };
+        self.details_loader.begin(cx);
         let id = entry.id.clone();
         let folder = entry.is_folder().then(|| open_target(&entry));
         let loaded = cx.global::<Services>().spawn(async move {
@@ -188,6 +193,7 @@ impl DriveModel {
                     }
                     Err(error) => tracing::warn!(%error, "could not read the entry details"),
                 }
+                this.details_loader.end(cx);
             })
             .ok();
         })

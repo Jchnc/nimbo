@@ -23,10 +23,12 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, EventEmitter, Task};
+use nimbo_config::Loading;
 use nimbo_core::{AccountId, FileEntry, FileFilter, FileId, SortKey, SortOrder, View};
 
 use crate::account_services::AccountServices;
 use crate::listing::pick_sort;
+use crate::loading::{Loader, Phase};
 use crate::navigation::{History, parent_view};
 use crate::selection::Selection;
 use crate::shared_drives::Registry;
@@ -138,6 +140,12 @@ pub struct DriveModel {
     renaming: Option<FileId>,
     /// The saved place of the account is being checked; nothing is listed yet.
     restoring: bool,
+    /// Skeleton timing of the listing, the details panel, the sidebar tree
+    /// and the storage quota.
+    listing_loader: Loader,
+    details_loader: Loader,
+    tree_loader: Loader,
+    quota_loader: Loader,
     /// Numbers rows that exist only until Drive answers.
     sequence: u64,
     /// Counts finished sharing changes, so an open dialog knows to read again.
@@ -156,7 +164,7 @@ impl std::fmt::Debug for DriveModel {
 }
 
 impl DriveModel {
-    pub fn new(shell: Entity<ShellState>, sort: SortOrder) -> Self {
+    pub fn new(shell: Entity<ShellState>, sort: SortOrder, loading: &Loading) -> Self {
         Self {
             shell,
             account: None,
@@ -188,6 +196,10 @@ impl DriveModel {
             toast_timer: None,
             renaming: None,
             restoring: false,
+            listing_loader: Loader::new(loading),
+            details_loader: Loader::new(loading),
+            tree_loader: Loader::new(loading),
+            quota_loader: Loader::new(loading),
             sequence: 0,
             sharing_revision: 0,
         }
@@ -207,6 +219,14 @@ impl DriveModel {
             .flatten();
         self.history = parked.unwrap_or_else(|| History::new(View::MyDriveRoot));
         self.quota = services.quota().as_ref().map(sync::storage_from);
+        #[cfg(debug_assertions)]
+        self.defer_fixture_quota(&services, cx);
+        self.listing_loader.begin_immediate(cx);
+        if self.quota.is_none() {
+            self.quota_loader.begin(cx);
+        } else {
+            self.quota_loader.end(cx);
+        }
         self.synced = services.is_synced();
         self.pump = self.start_pump(&services, cx);
         self.account = Some(services);
@@ -227,6 +247,14 @@ impl DriveModel {
         self.park();
         self.reset_view_state();
         self.quota = None;
+        for loader in [
+            &mut self.listing_loader,
+            &mut self.details_loader,
+            &mut self.tree_loader,
+            &mut self.quota_loader,
+        ] {
+            loader.end(cx);
+        }
         cx.notify();
     }
 
@@ -317,6 +345,26 @@ impl DriveModel {
 
     pub fn quota(&self) -> Option<Storage> {
         self.quota
+    }
+
+    /// How the placeholder of the listing stands.
+    pub fn listing_phase(&self) -> Phase {
+        self.listing_loader.phase()
+    }
+
+    /// How the placeholders of the details panel stand.
+    pub fn details_phase(&self) -> Phase {
+        self.details_loader.phase()
+    }
+
+    /// How the placeholder of folders being read in the sidebar stands.
+    pub fn tree_phase(&self) -> Phase {
+        self.tree_loader.phase()
+    }
+
+    /// How the placeholder of the storage quota stands.
+    pub fn quota_phase(&self) -> Phase {
+        self.quota_loader.phase()
     }
 
     pub fn selection(&self) -> &Selection {
@@ -453,6 +501,9 @@ impl DriveModel {
             // Slow and not cached: do not leave the previous folder on screen.
             self.snapshot.entries = Arc::default();
             self.status = Status::Loading;
+            self.listing_loader.begin_immediate(cx);
+        } else {
+            self.listing_loader.begin(cx);
         }
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         cx.emit(DriveEvent::Navigated);
@@ -511,6 +562,9 @@ impl DriveModel {
             // Answered by the API, which takes a moment.
             self.snapshot.entries = Arc::default();
             self.status = Status::Loading;
+            self.listing_loader.begin_immediate(cx);
+        } else {
+            self.listing_loader.begin(cx);
         }
         self.reload(cx);
         cx.notify();

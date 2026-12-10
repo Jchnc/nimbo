@@ -10,6 +10,7 @@ use nimbo_platform::Os;
 use super::account_menu::AccountMenu;
 use super::appearance::AppearancePopover;
 use super::close_on_outside_press;
+use super::skeleton::tree_skeleton;
 use super::storage_bar::storage_block;
 use super::transfers::choose_and_upload;
 use super::window_controls::drag_region;
@@ -17,6 +18,7 @@ use crate::accounts::AccountsModel;
 use crate::assets::IconName;
 use crate::dragging::{DraggedEntries, sidebar_ancestors};
 use crate::drive_model::DriveModel;
+use crate::loading::Phase;
 use crate::sidebar_tree::SidebarFolder;
 use crate::state::{Popover, ShellState, view_title_key};
 use crate::theme::{Colors, Env, EnvExt};
@@ -222,18 +224,47 @@ impl Sidebar {
         let folders = self.drive.read(cx).sidebar();
         let view = self.drive.read(cx).view().clone();
         let colors = cx.env().colors().clone();
+        let tree_phase = self.drive.read(cx).tree_phase();
+        let listing_phase = self.drive.read(cx).listing_phase();
+        let tree_open = self.drive.read(cx).sidebar_open();
+        if folders.is_empty() && tree_open && listing_phase == Phase::Skeleton {
+            return vec![
+                tree_skeleton(
+                    &colors,
+                    "skeleton-tree-roots",
+                    metrics::SKELETON_TREE_ROOT_ROWS,
+                    metrics::NAV_ITEM_HEIGHT,
+                    metrics::SIDEBAR_TREE_PADDING_LEFT + metrics::SIDEBAR_CHEVRON_SIZE,
+                )
+                .into_any_element(),
+            ];
+        }
         (0..folders.len())
-            .map(|index| {
+            .flat_map(|index| {
                 let ancestors: Vec<FileId> = sidebar_ancestors(&folders, index)
                     .into_iter()
                     .cloned()
                     .collect();
                 let folder = folders[index].clone();
+                let placeholder = (folder.loading && tree_phase == Phase::Skeleton).then(|| {
+                    let indent = metrics::SIDEBAR_TREE_PADDING_LEFT
+                        + metrics::SIDEBAR_TREE_INDENT * (folder.depth + 1) as f32
+                        + metrics::SIDEBAR_CHEVRON_SIZE;
+                    tree_skeleton(
+                        &colors,
+                        "skeleton-tree-children",
+                        metrics::SKELETON_TREE_ROWS,
+                        metrics::NAV_ITEM_HEIGHT,
+                        indent,
+                    )
+                    .into_any_element()
+                });
                 let target = folder.id.clone();
                 let active = view == View::Folder(folder.id.clone());
                 let (drive, to) = (self.drive.clone(), target.clone());
                 let (soft, outline) = (colors.accent_soft, colors.accent_border);
-                self.folder_row(folder, active, &colors, cx)
+                let row = self
+                    .folder_row(folder, active, &colors, cx)
                     .can_drop(move |value, _, _| {
                         value
                             .downcast_ref::<DraggedEntries>()
@@ -250,7 +281,8 @@ impl Sidebar {
                             drive.move_to(dragged.ids.clone(), to.clone(), cx);
                         });
                     })
-                    .into_any_element()
+                    .into_any_element();
+                std::iter::once(row).chain(placeholder)
             })
             .collect()
     }

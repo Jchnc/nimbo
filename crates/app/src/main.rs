@@ -17,6 +17,7 @@ mod format;
 mod geometry;
 mod list_nav;
 mod listing;
+mod loading;
 mod navigation;
 mod selection;
 mod services;

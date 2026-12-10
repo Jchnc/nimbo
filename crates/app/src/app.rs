@@ -118,7 +118,8 @@ impl Shell {
             .sort
             .map(sort_from_state)
             .unwrap_or_default();
-        let drive = cx.new(|_| DriveModel::new(shell.clone(), sort));
+        let loading = cx.env().config.loading.clone();
+        let drive = cx.new(|_| DriveModel::new(shell.clone(), sort, &loading));
         let session = cx.new(|cx| Session::new(shell.clone(), accounts.clone(), drive.clone(), cx));
 
         let focus = cx.focus_handle();

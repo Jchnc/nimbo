@@ -12,8 +12,10 @@ use nimbo_drive_api::Role;
 use nimbo_drive_api::model::Permission;
 
 use super::dialog::{DialogHost, actions, caption, panel};
+use super::skeleton::people_skeleton;
 use crate::assets::IconName;
 use crate::drive_model::{DriveModel, LoadError};
+use crate::loading::{Loader, Phase};
 use crate::state::ShellState;
 use crate::theme::EnvExt;
 use crate::ui::components::{Avatar, Button, Icon, Segmented, TextField};
@@ -111,6 +113,8 @@ struct ShareDialog {
     link_copied: bool,
     /// The last sharing change the dialog has seen finish.
     revision: u64,
+    /// Skeleton timing of the first reading of the permissions.
+    loader: Loader,
 }
 
 pub fn open(
@@ -156,9 +160,13 @@ pub fn open(
             invite_role: Role::Reader,
             link_copied: false,
             revision,
+            loader: Loader::new(&cx.env().config.loading),
         }
     });
-    dialog.update(cx, |dialog, cx| dialog.reload(cx));
+    dialog.update(cx, |dialog, cx| {
+        dialog.loader.begin(cx);
+        dialog.reload(cx);
+    });
     dialog.into()
 }
 
@@ -196,6 +204,7 @@ impl ShareDialog {
             }
             Err(_) => self.loaded = Loaded::Failed,
         }
+        self.loader.end(cx);
         cx.notify();
     }
 
@@ -327,8 +336,13 @@ impl ShareDialog {
                 .child(text)
                 .into_any_element()
         };
+        let skeleton = self.loader.phase() == Phase::Skeleton;
         let body = match self.loaded {
-            Loaded::Loading => note(env.t("dialog.share.people_loading")),
+            _ if skeleton => people_skeleton(colors).into_any_element(),
+            // Not due yet: keep the room the rows will take.
+            Loaded::Loading => div()
+                .h(metrics::SHARE_PERSON_HEIGHT * metrics::SKELETON_PERSON_ROWS as f32)
+                .into_any_element(),
             Loaded::Failed => note(env.t("dialog.share.people_error")),
             Loaded::Ready => div()
                 .id("share-people")

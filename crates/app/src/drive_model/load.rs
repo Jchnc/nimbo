@@ -203,16 +203,25 @@ impl DriveModel {
         self.selection.retain_listed(&self.snapshot.entries);
         self.fetch_if_missing(cx);
         self.status = self.derive_status();
+        if self.status == Status::Loading {
+            if !self.listing_loader.is_loading() {
+                self.listing_loader.begin_immediate(cx);
+            }
+        } else {
+            self.listing_loader.end(cx);
+        }
         self.shell.update(cx, |shell, cx| {
             shell.set_location(self.history.current().clone(), self.location_node(), cx)
         });
         self.remember_place(cx);
+        self.sync_tree_loader(cx);
         self.refresh_info(cx);
         cx.notify();
     }
 
     fn fail(&mut self, error: LoadError, cx: &mut Context<Self>) {
         self.status = Status::Failed(error);
+        self.listing_loader.end(cx);
         cx.notify();
     }
 

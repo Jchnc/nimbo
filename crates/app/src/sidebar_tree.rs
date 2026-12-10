@@ -82,6 +82,11 @@ impl SidebarTree {
         self.expanded.extend(ids);
     }
 
+    /// Whether the subfolders of some folder are being read.
+    pub fn is_loading(&self) -> bool {
+        !self.loading.is_empty()
+    }
+
     /// Gives up reading the subfolders of `id`.
     pub fn stop_loading(&mut self, id: &FileId) {
         self.loading.remove(id);

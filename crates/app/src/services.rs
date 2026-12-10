@@ -23,6 +23,9 @@ pub struct Services {
     handle: Handle,
     http: reqwest::Client,
     auth: Option<AuthManager>,
+    /// Delay before every job, for looking at loading states.
+    #[cfg(debug_assertions)]
+    latency: Option<Duration>,
 }
 
 impl Global for Services {}
@@ -63,6 +66,8 @@ impl Services {
             _runtime: runtime,
             http,
             auth,
+            #[cfg(debug_assertions)]
+            latency: crate::dev_fixture::latency(),
         })
     }
 
@@ -83,7 +88,13 @@ impl Services {
         F: Future<Output = T> + Send + 'static,
     {
         let (tx, rx) = oneshot::channel();
+        #[cfg(debug_assertions)]
+        let latency = self.latency;
         self.handle.spawn(async move {
+            #[cfg(debug_assertions)]
+            if let Some(latency) = latency {
+                tokio::time::sleep(latency).await;
+            }
             // The receiver is gone when the window closed; nothing to report.
             let _ = tx.send(future.await);
         });

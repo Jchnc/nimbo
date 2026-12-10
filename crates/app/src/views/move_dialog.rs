@@ -13,10 +13,12 @@ use nimbo_cache::{CacheDb, ListOptions};
 use nimbo_core::{FileFilter, FileId, SortDirection, SortKey, SortOrder, View};
 
 use super::dialog::{DialogHost, actions, panel};
+use super::skeleton::tree_skeleton;
 use crate::account_services::ActiveAccount;
 use crate::assets::IconName;
 use crate::drive_model::DriveModel;
 use crate::folder_tree::{Folder, FolderTree, Row};
+use crate::loading::{Loader, Phase};
 use crate::navigation::open_target;
 use crate::services::Services;
 use crate::state::ShellState;
@@ -35,6 +37,8 @@ struct MoveDialog {
     tree: Option<FolderTree>,
     focus: FocusHandle,
     scroll: ScrollHandle,
+    /// Skeleton timing of the folders being read.
+    loader: Loader,
 }
 
 /// What the first read of the cache finds out.
@@ -61,6 +65,7 @@ pub fn open(
             tree: None,
             focus,
             scroll: ScrollHandle::new(),
+            loader: Loader::new(&cx.env().config.loading),
         };
         dialog.start(cx);
         dialog
@@ -73,17 +78,20 @@ impl MoveDialog {
     fn start(&mut self, cx: &mut Context<Self>) {
         let Some(db) = active_db(cx) else { return };
         let ids = self.ids.clone();
+        self.loader.begin(cx);
         let loaded = cx
             .global::<Services>()
             .spawn(async move { db.call(move |db| read_start(db, &ids)).await });
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(start)) = loaded.await else { return };
+            let start = loaded.await.ok().and_then(Result::ok);
             this.update(cx, |this, cx| {
-                let Start { mut tree, levels } = start;
-                for (parent, folders) in levels {
-                    tree.loaded(parent, folders);
+                if let Some(Start { mut tree, levels }) = start {
+                    for (parent, folders) in levels {
+                        tree.loaded(parent, folders);
+                    }
+                    this.tree = Some(tree);
                 }
-                this.tree = Some(tree);
+                this.loader.end(cx);
                 cx.notify();
             })
             .ok();
@@ -96,6 +104,7 @@ impl MoveDialog {
         if let Some(tree) = &mut self.tree {
             tree.mark_loading(id.clone());
         }
+        self.loader.begin(cx);
         let parent = id.clone();
         let loaded = cx
             .global::<Services>()
@@ -108,6 +117,9 @@ impl MoveDialog {
             this.update(cx, |this, cx| {
                 if let Some(tree) = &mut this.tree {
                     tree.loaded(id, folders);
+                    if !tree.is_loading() {
+                        this.loader.end(cx);
+                    }
                     cx.notify();
                 }
             })
@@ -271,6 +283,7 @@ impl Render for MoveDialog {
         let colors = env.colors();
         let rows: Vec<Row> = self.tree.as_ref().map(FolderTree::rows).unwrap_or_default();
         let can_move = self.tree.as_ref().and_then(FolderTree::selected).is_some();
+        let skeleton = self.loader.phase() == Phase::Skeleton;
         let focused = self.focus.contains_focused(window, cx);
         let tree = div()
             .id("move-tree")
@@ -303,18 +316,28 @@ impl Render for MoveDialog {
                     .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
-                    .children(
-                        rows.iter()
-                            .enumerate()
-                            .map(|(index, row)| self.row(index, row, cx)),
-                    )
-                    .when(self.tree.is_none(), |list| {
-                        list.child(
-                            div()
-                                .p(metrics::TREE_PADDING)
-                                .text_color(colors.text2)
-                                .child(env.t("common.loading")),
-                        )
+                    .children(rows.iter().enumerate().flat_map(|(index, row)| {
+                        let children = (row.loading && skeleton).then(|| {
+                            tree_skeleton(
+                                colors,
+                                "skeleton-move-children",
+                                metrics::SKELETON_TREE_ROWS,
+                                metrics::TREE_ROW_HEIGHT,
+                                metrics::TREE_INDENT * (row.depth + 1) as f32
+                                    + metrics::TREE_CHEVRON_SIZE,
+                            )
+                            .into_any_element()
+                        });
+                        std::iter::once(self.row(index, row, cx).into_any_element()).chain(children)
+                    }))
+                    .when(self.tree.is_none() && skeleton, |list| {
+                        list.child(tree_skeleton(
+                            colors,
+                            "skeleton-move-tree",
+                            metrics::SKELETON_TREE_ROOT_ROWS,
+                            metrics::TREE_ROW_HEIGHT,
+                            metrics::TREE_CHEVRON_SIZE,
+                        ))
                     }),
             );
         panel(env.t("dialog.move.title"))
