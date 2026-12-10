@@ -7,6 +7,7 @@ mod app;
 mod assets;
 mod avatars;
 mod bootstrap;
+mod cleanup;
 mod commands;
 #[cfg(debug_assertions)]
 mod dev_fixture;

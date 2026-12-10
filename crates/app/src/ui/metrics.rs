@@ -499,3 +499,32 @@ pub const MARQUEE_TICK: std::time::Duration = std::time::Duration::from_millis(1
 pub const VIEW_SWITCH_ICON_SIZE: Pixels = px(15.);
 pub const VIEW_SWITCH_WIDTH: Pixels = px(32.);
 pub const GRID_NAME_LINE_HEIGHT: Pixels = px(18.);
+
+// Free up space view
+/// The strip above the list: tabs, summary and the select-copies button.
+pub const CLEANUP_TOOLBAR_GAP: Pixels = px(12.);
+pub const CLEANUP_TOOLBAR_PADDING_Y: Pixels = px(10.);
+/// Columns of the cleanup list: the name, and the folder in place of the type.
+pub const CLEANUP_COLUMN_NAME: Column = Column {
+    share: 0.47,
+    min_width: px(0.),
+    shrinks: true,
+};
+pub const CLEANUP_COLUMN_LOCATION: Column = Column {
+    share: 0.20,
+    min_width: px(0.),
+    shrinks: true,
+};
+/// The date column, narrower than the table's: the dates here are short.
+pub const CLEANUP_COLUMN_MODIFIED: Column = Column {
+    share: 0.16,
+    min_width: px(104.),
+    shrinks: false,
+};
+/// Text of a group header: how many copies and what they would free.
+pub const CLEANUP_GROUP_GAP: Pixels = px(10.);
+/// The "free up space" link under the storage bar.
+pub const STORAGE_LINK_GAP: Pixels = px(6.);
+pub const STORAGE_LINK_MARGIN_TOP: Pixels = px(2.);
+/// Between the tabs row and the summary line below it.
+pub const CLEANUP_SUMMARY_GAP: Pixels = px(8.);

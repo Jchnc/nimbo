@@ -8,14 +8,24 @@ use nimbo_core::FileId;
 
 use super::dialog::{DialogHost, actions, panel};
 use crate::drive_model::DriveModel;
+use crate::format::bytes_label;
 use crate::state::ShellState;
 use crate::theme::EnvExt;
 use crate::ui::components::Button;
 
 /// What is being confirmed.
 enum Action {
-    DeleteForever { ids: Vec<FileId>, name: String },
+    DeleteForever {
+        ids: Vec<FileId>,
+        name: String,
+    },
     EmptyTrash,
+    /// Moves files to the trash from the free-up-space view.
+    Trash {
+        ids: Vec<FileId>,
+        name: String,
+        bytes: u64,
+    },
 }
 
 struct ConfirmDialog {
@@ -41,6 +51,18 @@ pub fn delete_forever(
         window,
         cx,
     )
+}
+
+pub fn trash(
+    ids: Vec<FileId>,
+    name: String,
+    bytes: u64,
+    shell: Entity<ShellState>,
+    drive: Entity<DriveModel>,
+    window: &mut Window,
+    cx: &mut Context<DialogHost>,
+) -> AnyView {
+    open(Action::Trash { ids, name, bytes }, shell, drive, window, cx)
 }
 
 pub fn empty_trash(
@@ -81,12 +103,28 @@ impl ConfirmDialog {
                     .update(cx, |drive, cx| drive.delete_forever(ids, cx));
             }
             Action::EmptyTrash => self.drive.update(cx, |drive, cx| drive.empty_trash(cx)),
+            Action::Trash { ids, .. } => {
+                let ids = ids.clone();
+                self.drive.update(cx, |drive, cx| drive.trash(ids, cx));
+            }
         }
         self.close(cx);
     }
 
     fn close(&self, cx: &mut Context<Self>) {
         self.shell.update(cx, |shell, cx| shell.close_dialog(cx));
+    }
+}
+
+impl ConfirmDialog {
+    /// Red for what cannot be undone; moving to the trash can.
+    fn confirm_button(action: &Action, label: String) -> Button {
+        match action {
+            Action::Trash { .. } => Button::primary("dialog-confirm", label),
+            Action::DeleteForever { .. } | Action::EmptyTrash => {
+                Button::danger("dialog-confirm", label)
+            }
+        }
     }
 }
 
@@ -112,6 +150,19 @@ impl Render for ConfirmDialog {
                 env.t("dialog.delete_forever.empty_trash_text"),
                 env.t("dialog.delete_forever.empty_trash_confirm"),
             ),
+            Action::Trash { ids, name, bytes } => {
+                let size = bytes_label(&env.i18n, *bytes);
+                let text = env.i18n.plural_with(
+                    "cleanup.confirm.text",
+                    ids.len() as u64,
+                    &[("name", name), ("size", &size)],
+                );
+                (
+                    env.t("cleanup.confirm.title"),
+                    text,
+                    env.t("cleanup.confirm.confirm"),
+                )
+            }
         };
         div().id("confirm-dialog").track_focus(&self.focus).child(
             panel(title)
@@ -119,7 +170,7 @@ impl Render for ConfirmDialog {
                 .child(actions([
                     Button::outline("dialog-cancel", env.t("common.cancel"))
                         .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
-                    Button::danger("dialog-confirm", confirm)
+                    Self::confirm_button(&self.action, confirm)
                         .on_click(cx.listener(|this, _, _, cx| this.confirm(cx))),
                 ])),
         )

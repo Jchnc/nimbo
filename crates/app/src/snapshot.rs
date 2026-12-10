@@ -9,6 +9,7 @@ use std::sync::Arc;
 use nimbo_cache::{CacheDb, ListOptions};
 use nimbo_core::{FileEntry, FileFilter, FileId, SortDirection, SortKey, SortOrder, View};
 
+use crate::cleanup::CleanupTab;
 use crate::listing::{filter_and_sort, search_and_count};
 use crate::navigation::open_target;
 use crate::sidebar_tree::{Listing, Node};
@@ -24,13 +25,26 @@ pub struct Request {
     /// Whole-drive query submitted with Enter; replaces the view's listing.
     pub everywhere: Option<String>,
     pub recent_limit: u32,
+    /// What the free-up-space view lists, when that is the view.
+    pub cleanup: CleanupRequest,
     /// Folders expanded in the sidebar, whose subfolders the snapshot carries.
     pub open_folders: Vec<FileId>,
+}
+
+/// The list of the free-up-space view and how long it may be.
+#[derive(Debug, Clone, Copy)]
+pub struct CleanupRequest {
+    pub tab: CleanupTab,
+    pub largest_limit: u32,
+    pub groups_limit: u32,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     pub entries: Arc<Vec<FileEntry>>,
+    /// Where each entry of the free-up-space view lives: the folders above it,
+    /// outermost first, joined; empty for My Drive's root.
+    pub paths: HashMap<FileId, String>,
     /// Entries per filter, for the search of the request (the filter itself
     /// is not applied, so every menu entry shows its own count).
     pub counts: HashMap<FileFilter, usize>,
@@ -71,6 +85,7 @@ impl Snapshot {
         let entries = filter_and_sort(matching, request.filter, request.sort);
         Self {
             entries: Arc::new(entries),
+            paths: HashMap::new(),
             counts,
             current,
             trail,
@@ -90,7 +105,16 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
         search: Some(request.search.clone()),
         recent_limit: request.recent_limit,
     };
+    let mut paths = HashMap::new();
     let (entries, counts) = match &request.everywhere {
+        _ if request.view == View::Cleanup => {
+            let entries = cleanup_entries(db, &request.cleanup)?;
+            for entry in &entries {
+                paths.insert(entry.id.clone(), folder_path(db, &entry.id)?);
+            }
+            let counts = HashMap::from([(FileFilter::All, entries.len())]);
+            (entries, counts)
+        }
         Some(query) => {
             let all = db.search_all(query, FileFilter::All, request.sort)?;
             let (all, counts) = search_and_count(all, "");
@@ -121,6 +145,7 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
 
     Ok(Snapshot {
         entries: Arc::new(entries),
+        paths,
         counts,
         current,
         trail,
@@ -128,6 +153,28 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
         initial_sync_done: db.is_initial_sync_done()?,
         root_id: db.root_id()?,
     })
+}
+
+/// The entries of the free-up-space list, in the order it shows them.
+fn cleanup_entries(db: &CacheDb, request: &CleanupRequest) -> nimbo_cache::Result<Vec<FileEntry>> {
+    Ok(match request.tab {
+        CleanupTab::Largest => db.largest_files(request.largest_limit)?,
+        CleanupTab::Duplicates => db
+            .duplicate_groups(request.groups_limit)?
+            .into_iter()
+            .flat_map(|group| group.files)
+            .collect(),
+    })
+}
+
+/// The folders above `id`, outermost first, joined with " / ".
+fn folder_path(db: &CacheDb, id: &FileId) -> nimbo_cache::Result<String> {
+    let folders = db.ancestors(id)?;
+    Ok(folders
+        .iter()
+        .map(|folder| folder.name.as_str())
+        .collect::<Vec<_>>()
+        .join(" / "))
 }
 
 fn node_of(folder: &FileEntry) -> Node {
@@ -177,6 +224,62 @@ mod tests {
         assert_eq!(node.name, "link");
     }
 
+    fn cleanup_request(tab: CleanupTab) -> Request {
+        Request {
+            view: View::Cleanup,
+            filter: FileFilter::All,
+            sort: SortOrder::default(),
+            search: String::new(),
+            everywhere: None,
+            recent_limit: 100,
+            cleanup: CleanupRequest {
+                tab,
+                largest_limit: 10,
+                groups_limit: 10,
+            },
+            open_folders: Vec::new(),
+        }
+    }
+
+    fn stored(id: &str, name: &str, parent: &str, size: u64, md5: &str) -> FileEntry {
+        let mut entry = FileEntry::new(id, name, "application/octet-stream");
+        entry.parent_id = Some(FileId::new(parent));
+        entry.size = Some(size);
+        entry.md5 = Some(md5.to_owned());
+        entry.owned_by_me = true;
+        entry
+    }
+
+    #[test]
+    fn the_cleanup_view_lists_files_with_their_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = CacheDb::open(&dir.path().join("cache.db")).unwrap();
+        db.set_state("root_id", "root").unwrap();
+        let mut docs = FileEntry::new("docs", "Docs", FOLDER_MIME);
+        docs.parent_id = Some(FileId::new("root"));
+        let mut deep = FileEntry::new("deep", "Deep", FOLDER_MIME);
+        deep.parent_id = Some(FileId::new("docs"));
+        db.upsert_files(&[
+            docs,
+            deep,
+            stored("a", "a.bin", "root", 500, "m"),
+            stored("b", "b.bin", "deep", 500, "m"),
+            stored("c", "c.bin", "docs", 900, "n"),
+        ])
+        .unwrap();
+
+        let largest = load_cached(&db, &cleanup_request(CleanupTab::Largest)).unwrap();
+        let names: Vec<_> = largest.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["c.bin", "a.bin", "b.bin"]);
+        assert_eq!(largest.paths[&FileId::new("b")], "Docs / Deep");
+        assert_eq!(largest.paths[&FileId::new("a")], "");
+        assert_eq!(largest.total(), 3);
+
+        let duplicates = load_cached(&db, &cleanup_request(CleanupTab::Duplicates)).unwrap();
+        let names: Vec<_> = duplicates.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["a.bin", "b.bin"]);
+    }
+
     #[test]
     fn remote_listing_is_filtered_counted_and_sorted() {
         let request = Request {
@@ -186,6 +289,11 @@ mod tests {
             search: "a".into(),
             everywhere: None,
             recent_limit: 100,
+            cleanup: CleanupRequest {
+                tab: CleanupTab::Largest,
+                largest_limit: 10,
+                groups_limit: 10,
+            },
             open_folders: Vec::new(),
         };
         let all = vec![

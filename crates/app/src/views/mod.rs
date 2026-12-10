@@ -2,6 +2,7 @@
 
 mod account_menu;
 mod appearance;
+mod cleanup;
 mod confirm_dialog;
 mod content;
 mod context_menu;

@@ -89,6 +89,13 @@ pub enum Dialog {
     },
     /// Confirms emptying the whole trash.
     ConfirmEmptyTrash,
+    /// Confirms moving `ids` to the trash from the free-up-space view; `name`
+    /// is the first one's name and `bytes` what they all take.
+    ConfirmTrash {
+        ids: Vec<FileId>,
+        name: String,
+        bytes: u64,
+    },
 }
 
 #[derive(Debug)]
@@ -235,5 +242,6 @@ pub fn view_title_key(view: &View) -> Option<&'static str> {
         View::SharedWithMe => Some("sidebar.shared_with_me"),
         View::SharedDrives => Some("sidebar.shared_drives"),
         View::Trash => Some("sidebar.trash"),
+        View::Cleanup => Some("cleanup.title"),
     }
 }

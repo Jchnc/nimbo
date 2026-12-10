@@ -338,3 +338,37 @@ read_failed = "No se pudo leer un archivo de Google Drive: {reason}"
 [drag_out.skipped]
 one = "1 elemento no se pudo arrastrar"
 other = "{count} elementos no se pudieron arrastrar"
+
+[cleanup]
+title = "Liberar espacio"
+tab_largest = "Archivos grandes"
+tab_duplicates = "Duplicados"
+location = "Ubicación"
+select_copies = "Seleccionar copias"
+select_copies_hint = "Marca todas las copias salvo la más antigua de cada grupo"
+duplicates_summary = "{size} recuperables"
+copies_each = "{count} copias de {size}"
+group_reclaim = "{size} recuperables"
+trash = "Mover a la papelera"
+trash_hint = "Los archivos siguen ocupando espacio hasta que vacíes la papelera."
+empty_largest_title = "No hay archivos grandes"
+empty_largest_text = "Aquí verás los archivos que más espacio ocupan en tu unidad."
+empty_duplicates_title = "No hay duplicados"
+empty_duplicates_text = "Los archivos idénticos que tengas en varias carpetas aparecerán aquí."
+open_link = "Liberar espacio"
+
+[cleanup.groups]
+one = "1 grupo de duplicados"
+other = "{count} grupos de duplicados"
+
+[cleanup.confirm]
+title = "Mover a la papelera"
+confirm = "Mover a la papelera"
+
+[cleanup.confirm.text]
+one = "Se moverá {name} a la papelera ({size}). Seguirá ocupando espacio hasta que vacíes la papelera."
+other = "Se moverán {count} archivos a la papelera ({size}). Seguirán ocupando espacio hasta que vacíes la papelera."
+
+[cleanup.largest_summary]
+one = "{size} en tu archivo más grande"
+other = "{size} en tus {count} archivos más grandes"

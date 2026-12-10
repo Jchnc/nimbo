@@ -1,11 +1,14 @@
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Window, div};
 
+use super::cleanup::CleanupView;
 use super::details::details_panel;
 use super::drag_out::drag_out_watcher;
 use super::drop_overlay::{DropOverlay, accept_file_drops};
 use super::file_table::FileTable;
 use super::transfers::TransfersPanel;
+use nimbo_core::View;
+
 use crate::drive_model::DriveModel;
 use crate::state::{Popover, ShellState};
 use crate::theme::EnvExt;
@@ -17,6 +20,7 @@ pub struct Content {
     shell: Entity<ShellState>,
     drive: Entity<DriveModel>,
     table: Entity<FileTable>,
+    cleanup: Entity<CleanupView>,
 }
 
 impl Content {
@@ -31,10 +35,12 @@ impl Content {
         cx.observe(&TransfersModel::global(cx), |_, _, cx| cx.notify())
             .detach();
         let table = cx.new(|cx| FileTable::new(shell.clone(), drive.clone(), window, cx));
+        let cleanup = cx.new(|cx| CleanupView::new(&shell, drive.clone(), cx));
         Self {
             shell,
             drive,
             table,
+            cleanup,
         }
     }
 
@@ -62,7 +68,11 @@ impl Render for Content {
             .rounded(metrics::RADIUS_PANEL)
             .bg(colors.panel)
             .overflow_hidden()
-            .child(self.table.clone())
+            .child(if *self.drive.read(cx).view() == View::Cleanup {
+                self.cleanup.clone().into_any_element()
+            } else {
+                self.table.clone().into_any_element()
+            })
             .child(drag_out_watcher(&self.drive))
             .when(state.details_open(), |panel| {
                 panel.child(details_panel(self.drive.read(cx), env))

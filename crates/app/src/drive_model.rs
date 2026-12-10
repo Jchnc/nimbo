@@ -12,6 +12,7 @@
 
 mod actions;
 mod breakdown;
+mod cleanup;
 mod drag_out;
 mod load;
 mod select;
@@ -26,6 +27,7 @@ use gpui_kit::{Context, Entity, EventEmitter, Task};
 use nimbo_core::{AccountId, FileEntry, FileFilter, FileId, SortKey, SortOrder, View};
 
 use crate::account_services::AccountServices;
+use crate::cleanup::CleanupTab;
 use crate::listing::pick_sort;
 use crate::navigation::{History, parent_view};
 use crate::selection::Selection;
@@ -140,6 +142,8 @@ pub struct DriveModel {
     sharing_revision: u64,
     /// The entries of the internal drag in progress, for dragging out.
     outbound: Option<drag_out::Outbound>,
+    /// The list of the free-up-space view.
+    cleanup_tab: CleanupTab,
 }
 
 impl EventEmitter<DriveEvent> for DriveModel {}
@@ -188,6 +192,7 @@ impl DriveModel {
             sequence: 0,
             sharing_revision: 0,
             outbound: None,
+            cleanup_tab: CleanupTab::default(),
         }
     }
 

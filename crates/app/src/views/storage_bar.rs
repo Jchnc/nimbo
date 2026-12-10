@@ -3,15 +3,17 @@
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyView, App, Context, FontWeight, Hsla, Pixels, Render, Window, div, px, relative,
+    AnyView, App, Context, Entity, FontWeight, Hsla, Pixels, Render, Window, div, px, relative,
 };
-use nimbo_core::FileType;
+use nimbo_core::{FileType, View};
 
+use crate::assets::IconName;
 use crate::drive_model::DriveModel;
 use crate::format::{storage_percent, storage_size, storage_usage};
 use crate::state::Storage;
 use crate::storage::{Segment, StorageCategory};
-use crate::theme::{Colors, EnvExt};
+use crate::theme::{Colors, Env, EnvExt};
+use crate::ui::components::Icon;
 use crate::ui::metrics;
 
 /// The color of a category: the file-type icon colors, so the bar matches
@@ -48,7 +50,8 @@ fn usage_bar(segments: &[Segment], height: Pixels, colors: &Colors) -> impl Into
 }
 
 /// The summary and bar for the account's quota; `None` while it is unknown.
-pub fn storage_block(drive: &DriveModel, cx: &App) -> Option<impl IntoElement> {
+pub fn storage_block(model: &Entity<DriveModel>, cx: &App) -> Option<impl IntoElement> {
+    let drive = model.read(cx);
     let storage = drive.quota()?;
     let segments = drive.storage_segments();
     let env = cx.env();
@@ -69,8 +72,29 @@ pub fn storage_block(drive: &DriveModel, cx: &App) -> Option<impl IntoElement> {
             .text_color(colors.text2)
             .child(div().truncate().child(summary))
             .child(usage_bar(&segments, metrics::STORAGE_BAR_HEIGHT, &colors))
+            .child(cleanup_link(model, env))
             .tooltip(move |_, cx| AnyView::from(cx.new(|_| legend.clone()))),
     )
+}
+
+/// Opens the free-up-space view.
+fn cleanup_link(model: &Entity<DriveModel>, env: &Env) -> impl IntoElement {
+    let colors = env.colors();
+    let (model, text, hover) = (model.clone(), colors.text2, colors.text);
+    div()
+        .id("storage-cleanup")
+        .flex()
+        .items_center()
+        .gap(metrics::STORAGE_LINK_GAP)
+        .mt(metrics::STORAGE_LINK_MARGIN_TOP)
+        .cursor_pointer()
+        .text_color(text)
+        .hover(move |style| style.text_color(hover))
+        .child(Icon::new(IconName::Sparkles).size(metrics::ICON_SIZE_SMALL))
+        .child(env.t("cleanup.open_link"))
+        .on_click(move |_, _, cx| {
+            model.update(cx, |drive, cx| drive.navigate(View::Cleanup, cx));
+        })
 }
 
 /// One category of the legend.

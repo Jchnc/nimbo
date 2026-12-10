@@ -62,6 +62,9 @@ impl DialogHost {
                 confirm_dialog::delete_forever(ids.clone(), name.clone(), shell, drive, window, cx)
             }
             Dialog::ConfirmEmptyTrash => confirm_dialog::empty_trash(shell, drive, window, cx),
+            Dialog::ConfirmTrash { ids, name, bytes } => {
+                confirm_dialog::trash(ids.clone(), name.clone(), *bytes, shell, drive, window, cx)
+            }
         })
     }
 }

@@ -137,7 +137,8 @@ fn view_select(conn: &Connection, view: &View, recent_limit: u32) -> Result<Opti
         View::Starred => select.clauses.push(sql::VIEW_STARRED.to_owned()),
         View::SharedWithMe => select.clauses.push(sql::VIEW_SHARED_WITH_ME.to_owned()),
         View::Trash => select.clauses.push(sql::VIEW_TRASH.to_owned()),
-        View::SharedDrives => return Ok(None),
+        // The cleanup view is assembled by `cleanup`, not selected with filters.
+        View::SharedDrives | View::Cleanup => return Ok(None),
     }
     Ok(Some(select))
 }
