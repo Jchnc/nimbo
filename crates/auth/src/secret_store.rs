@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fmt;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::error::{AuthError, Result};
 
@@ -15,6 +15,22 @@ pub trait SecretStore: Send + Sync + fmt::Debug {
     fn set(&self, service: &str, user: &str, secret: &str) -> Result<()>;
     /// Removes the secret; succeeds when no entry exists.
     fn delete(&self, service: &str, user: &str) -> Result<()>;
+}
+
+/// A shared store is a store, so decorators such as
+/// [`SealedStore`](crate::SealedStore) can wrap an `Arc<dyn SecretStore>`.
+impl<T: SecretStore + ?Sized> SecretStore for Arc<T> {
+    fn get(&self, service: &str, user: &str) -> Result<Option<String>> {
+        (**self).get(service, user)
+    }
+
+    fn set(&self, service: &str, user: &str, secret: &str) -> Result<()> {
+        (**self).set(service, user, secret)
+    }
+
+    fn delete(&self, service: &str, user: &str) -> Result<()> {
+        (**self).delete(service, user)
+    }
 }
 
 /// [`SecretStore`] backed by the OS keychain: Windows Credential Manager, macOS
