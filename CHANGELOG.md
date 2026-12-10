@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+File management, packaging and App Lock.
+
 ### Added
 
 - View modes: table, compact table and a virtualized grid of cards, chosen with a switcher in the header and remembered in `[layout] view_mode` (`table`, `compact` or `grid`).
@@ -119,7 +123,8 @@ Stage 0: foundations.
 - Documentation: README, CONTRIBUTING, architecture notes and Google Cloud setup guide.
 - MIT license.
 
-[Unreleased]: https://github.com/Jchnc/nimbo/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Jchnc/nimbo/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Jchnc/nimbo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Jchnc/nimbo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Jchnc/nimbo/compare/v0.0.1...v0.1.0
 [0.0.1]: https://github.com/Jchnc/nimbo/releases/tag/v0.0.1
