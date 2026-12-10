@@ -48,6 +48,19 @@ rand = "0.10"
 sha2 = "0.11"
 base64 = "0.23"
 
+# Cryptography and secret handling
+chacha20poly1305 = "0.11"
+hkdf = "0.13"
+zeroize = "1"
+raw-window-handle = "0.6"
+
+# macOS keychain and local authentication
+security-framework = "3"
+core-foundation = "0.10"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-local-authentication = "0.3"
+
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
