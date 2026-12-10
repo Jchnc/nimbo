@@ -1,18 +1,19 @@
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, FontWeight, IntoElement, Pixels, Window, canvas, deferred, div,
-    px, relative,
+    AnyElement, Context, Entity, FocusHandle, FontWeight, IntoElement, Pixels, Window, canvas,
+    deferred, div, px, relative,
 };
 use nimbo_config::ViewMode;
-use nimbo_core::FileFilter;
 use nimbo_platform::shortcut_label;
 
 use super::close_on_outside_press;
 use super::menus::FilterMenu;
+use super::path_editor::PathEditor;
 use super::window_controls::{WindowControls, drag_region};
 use crate::assets::IconName;
 use crate::drive_model::{Crumb, DriveEvent, DriveModel, Label};
+use crate::path_bar;
 use crate::state::{Popover, ShellState};
 use crate::theme::{Env, EnvExt, save_view_mode};
 use crate::transfers_model::TransfersModel;
@@ -29,6 +30,8 @@ pub struct Header {
     shell: Entity<ShellState>,
     drive: Entity<DriveModel>,
     search: Entity<InputState>,
+    /// The location as a text field, shown instead of the breadcrumb while open.
+    path_editor: Entity<PathEditor>,
     /// Room the location had when last drawn; unknown before the first frame.
     location_width: Option<Pixels>,
 }
@@ -37,10 +40,13 @@ impl Header {
     pub fn new(
         shell: Entity<ShellState>,
         drive: Entity<DriveModel>,
+        list_focus: FocusHandle,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let placeholder = cx.env().t("header.search");
+        let path_editor = cx.new(|cx| PathEditor::new(drive.clone(), list_focus, window, cx));
+        cx.observe(&path_editor, |_, _, cx| cx.notify()).detach();
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         cx.observe(&shell, |_, _, cx| cx.notify()).detach();
         cx.observe(&drive, |_, _, cx| cx.notify()).detach();
@@ -52,6 +58,12 @@ impl Header {
             DriveEvent::Navigated => this
                 .search
                 .update(cx, |search, cx| search.set_value("", window, cx)),
+            DriveEvent::Revealed(_) => {}
+            DriveEvent::SearchSet => {
+                let text = this.drive.read(cx).search_text().to_owned();
+                this.search
+                    .update(cx, |search, cx| search.set_value(text, window, cx));
+            }
         })
         .detach();
         cx.subscribe(
@@ -74,8 +86,32 @@ impl Header {
             shell,
             drive,
             search,
+            path_editor,
             location_width: None,
         }
+    }
+
+    /// Turns the breadcrumb into a text field holding the current path.
+    pub fn edit_path(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.path_text(cx);
+        self.path_editor
+            .update(cx, |editor, cx| editor.open(text, window, cx));
+    }
+
+    /// The open place as a typed path: `Mi unidad/Docs/2026`.
+    fn path_text(&self, cx: &Context<Self>) -> String {
+        let env = cx.env();
+        let drive = self.drive.read(cx);
+        if matches!(drive.title(), Label::SearchResults(_)) {
+            return String::new();
+        }
+        drive
+            .breadcrumb()
+            .into_iter()
+            .map(|crumb| label_text(env, crumb.label))
+            .chain(std::iter::once(label_text(env, drive.title())))
+            .collect::<Vec<_>>()
+            .join(&path_bar::SEPARATOR.to_string())
     }
 
     pub fn focus_search(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -112,13 +148,7 @@ impl Header {
         let env = cx.env();
         let colors = env.colors().clone();
         let drive = self.drive.read(cx);
-        let resolve = |label: Label| match label {
-            Label::Key(key) => env.t(key),
-            Label::Text(text) => text,
-            Label::SearchResults(query) => {
-                env.t_with("header.search_results", &[("query", &query)])
-            }
-        };
+        let resolve = |label: Label| label_text(env, label);
         let title = resolve(drive.title());
         let mut trail: Vec<(Crumb, String)> = drive
             .breadcrumb()
@@ -210,6 +240,7 @@ impl Header {
 
         let header = cx.entity();
         div()
+            .id("location")
             .relative()
             .flex()
             .flex_1()
@@ -218,6 +249,9 @@ impl Header {
             .ml(metrics::BREADCRUMB_MARGIN_LEFT)
             .min_w(min_width)
             .overflow_hidden()
+            .occlude()
+            .cursor_text()
+            .on_click(cx.listener(|this, _, window, cx| this.edit_path(window, cx)))
             .child(
                 canvas(
                     move |bounds, _, cx| {
@@ -239,6 +273,20 @@ impl Header {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(truncated(title)),
             )
+    }
+
+    fn location_or_editor(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        if !self.path_editor.read(cx).is_open() {
+            return self.location(window, cx).into_any_element();
+        }
+        div()
+            .flex()
+            .flex_1()
+            .items_center()
+            .ml(metrics::BREADCRUMB_MARGIN_LEFT)
+            .min_w(metrics::BREADCRUMB_MIN_WIDTH)
+            .child(self.path_editor.clone())
+            .into_any_element()
     }
 
     /// Remembers the room the location had, refitting the path when it changed.
@@ -300,7 +348,8 @@ impl Header {
             })
     }
 
-    fn search_box(&self, env: &Env) -> impl IntoElement {
+    /// `compact` shrinks the box to its minimum so the path field can grow.
+    fn search_box(&self, env: &Env, compact: bool) -> impl IntoElement {
         let colors = env.colors();
         let shortcut = env
             .keymap
@@ -311,7 +360,11 @@ impl Header {
             .flex()
             .items_center()
             .gap(metrics::SEARCH_GAP)
-            .w(metrics::SEARCH_WIDTH)
+            .w(if compact {
+                metrics::SEARCH_MIN_WIDTH
+            } else {
+                metrics::SEARCH_WIDTH
+            })
             .min_w(metrics::SEARCH_MIN_WIDTH)
             .h(metrics::SEARCH_HEIGHT)
             .pl(metrics::SEARCH_PADDING_LEFT)
@@ -396,7 +449,7 @@ impl Header {
     }
 
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let filtered = self.drive.read(cx).filter() != FileFilter::All;
+        let filtered = self.drive.read(cx).is_filtered();
         let state = self.shell.read(cx);
         let details_open = state.details_open();
         let pending = TransfersModel::global(cx).read(cx).pending();
@@ -494,6 +547,14 @@ impl PathWidths {
     }
 }
 
+fn label_text(env: &Env, label: Label) -> String {
+    match label {
+        Label::Key(key) => env.t(key),
+        Label::Text(text) => text,
+        Label::SearchResults(query) => env.t_with("header.search_results", &[("query", &query)]),
+    }
+}
+
 /// A single line of text cut short with an ellipsis when it does not fit.
 fn truncated(text: String) -> impl IntoElement {
     div()
@@ -533,8 +594,8 @@ impl Render for Header {
                     .items_center()
                     .gap(metrics::HEADER_GAP)
                     .child(self.history_buttons(cx))
-                    .child(self.location(window, cx))
-                    .child(self.search_box(cx.env()))
+                    .child(self.location_or_editor(window, cx))
+                    .child(self.search_box(cx.env(), self.path_editor.read(cx).is_open()))
                     .child(self.controls(cx)),
             )
             .child(WindowControls);

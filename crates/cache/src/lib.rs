@@ -25,6 +25,6 @@ pub use db::CacheDb;
 pub use error::{CacheError, Result, SyncError};
 pub use events::SyncEvent;
 pub use files::AppliedChanges;
-pub use queries::{DEFAULT_RECENT_LIMIT, ListOptions};
+pub use queries::{DEFAULT_RECENT_LIMIT, FolderRow, ListOptions};
 pub use state::keys as state_keys;
 pub use sync::{SyncConfig, SyncEngine};

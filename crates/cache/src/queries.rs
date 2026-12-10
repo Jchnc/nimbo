@@ -21,6 +21,14 @@ use crate::{CacheDb, Result, sql};
 /// Number of entries the Recent view shows unless the caller says otherwise.
 pub const DEFAULT_RECENT_LIMIT: u32 = 100;
 
+/// A folder reduced to what building paths needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FolderRow {
+    pub id: FileId,
+    pub name: String,
+    pub parent_id: Option<FileId>,
+}
+
 /// How a listing is filtered and ordered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListOptions {
@@ -227,6 +235,26 @@ impl CacheDb {
             Ok(())
         })?;
         Ok(counts)
+    }
+
+    /// Every folder that is not in the trash, unordered, for searching by
+    /// name and path without reading whole entries.
+    pub fn folder_rows(&self) -> Result<Vec<FolderRow>> {
+        self.read(|conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT id, name, parent_id FROM files WHERE mime_type = ?1 AND trashed = 0",
+            )?;
+            let rows = stmt.query_map([nimbo_core::FOLDER_MIME], |row| {
+                let id: String = row.get(0)?;
+                let parent: Option<String> = row.get(2)?;
+                Ok(FolderRow {
+                    id: FileId::new(id),
+                    name: row.get(1)?,
+                    parent_id: parent.map(FileId::new),
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
     }
 
     /// Number of visible children of `folder`, for the details panel.

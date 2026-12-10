@@ -30,6 +30,7 @@ pub struct Config {
     pub loading: Loading,
     #[serde(default)]
     pub oauth: OAuth,
+    pub navigation: Navigation,
 }
 
 /// Theme, accent and language selection.
@@ -199,6 +200,22 @@ pub struct Loading {
     pub skeleton_min_ms: u64,
 }
 
+/// The path bar and the command palette.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Navigation {
+    /// Folders the path bar proposes while typing.
+    pub path_suggestions: u32,
+    /// Ancestors fetched from Drive when a link points at an item the cache lacks.
+    pub link_fetch_depth: u32,
+    /// Entries the command palette lists at most.
+    pub palette_results: u32,
+    /// Quiet time after a keystroke before the palette searches the cache.
+    pub palette_debounce_ms: u64,
+    /// Recently used palette entries remembered and listed first.
+    pub palette_recent: u32,
+}
+
 /// Optional OAuth client credentials overriding the build-time ones.
 #[derive(Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -312,6 +329,26 @@ impl Config {
             ),
             ("state.save_debounce_ms", self.state.save_debounce_ms),
             ("updates.check_interval_h", self.updates.check_interval_h),
+            (
+                "navigation.path_suggestions",
+                u64::from(self.navigation.path_suggestions),
+            ),
+            (
+                "navigation.link_fetch_depth",
+                u64::from(self.navigation.link_fetch_depth),
+            ),
+            (
+                "navigation.palette_results",
+                u64::from(self.navigation.palette_results),
+            ),
+            (
+                "navigation.palette_debounce_ms",
+                self.navigation.palette_debounce_ms,
+            ),
+            (
+                "navigation.palette_recent",
+                u64::from(self.navigation.palette_recent),
+            ),
         ];
         if let Some((key, _)) = positive.iter().find(|(_, value)| *value == 0) {
             return Err(Error::invalid(*key, "must be greater than zero"));

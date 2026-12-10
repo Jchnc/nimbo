@@ -3,13 +3,15 @@
 //! sidebar tree. Computed off the UI thread and applied in one step, so the
 //! panels never disagree with each other.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use nimbo_cache::{CacheDb, ListOptions};
-use nimbo_core::{FileEntry, FileFilter, FileId, SortDirection, SortKey, SortOrder, View};
+use nimbo_core::{
+    FileEntry, FileFilter, FileId, ResolvedFilters, SortDirection, SortKey, SortOrder, View,
+};
 
-use crate::listing::{filter_and_sort, search_and_count};
+use crate::listing::{apply_filters, filter_and_sort, search_and_count};
 use crate::navigation::open_target;
 use crate::sidebar_tree::{Listing, Node};
 
@@ -23,6 +25,11 @@ pub struct Request {
     pub search: String,
     /// Whole-drive query submitted with Enter; replaces the view's listing.
     pub everywhere: Option<String>,
+    /// Modified and owner filters; the type filter is `filter`.
+    pub filters: ResolvedFilters,
+    /// What Drive answered to the whole-drive query beyond the cache's own
+    /// matches (a search inside file contents); shown together with them.
+    pub remote_hits: Arc<Vec<FileEntry>>,
     pub recent_limit: u32,
     /// Folders expanded in the sidebar, whose subfolders the snapshot carries.
     pub open_folders: Vec<FileId>,
@@ -67,7 +74,9 @@ impl Snapshot {
         } else {
             &request.search
         };
-        let (matching, counts) = search_and_count(all, local_search);
+        let (mut matching, _) = search_and_count(all, local_search);
+        apply_filters(&mut matching, &request.filters);
+        let (matching, counts) = search_and_count(matching, "");
         let entries = filter_and_sort(matching, request.filter, request.sort);
         Self {
             entries: Arc::new(entries),
@@ -92,7 +101,23 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
     };
     let (entries, counts) = match &request.everywhere {
         Some(query) => {
-            let all = db.search_all(query, FileFilter::All, request.sort)?;
+            let mut all = db.search_all(query, FileFilter::All, request.sort)?;
+            merge_hits(&mut all, &request.remote_hits);
+            apply_filters(&mut all, &request.filters);
+            let (all, counts) = search_and_count(all, "");
+            (filter_and_sort(all, request.filter, request.sort), counts)
+        }
+        None if !request.filters.is_empty() => {
+            // The counts of the type menu must agree with the narrowed listing,
+            // which SQL cannot do for these filters.
+            let mut all = db.list(
+                &request.view,
+                &ListOptions {
+                    filter: FileFilter::All,
+                    ..options
+                },
+            )?;
+            apply_filters(&mut all, &request.filters);
             let (all, counts) = search_and_count(all, "");
             (filter_and_sort(all, request.filter, request.sort), counts)
         }
@@ -128,6 +153,12 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
         initial_sync_done: db.is_initial_sync_done()?,
         root_id: db.root_id()?,
     })
+}
+
+/// Adds the entries of `hits` that `all` does not have yet.
+fn merge_hits(all: &mut Vec<FileEntry>, hits: &[FileEntry]) {
+    let known: HashSet<FileId> = all.iter().map(|entry| entry.id.clone()).collect();
+    all.extend(hits.iter().filter(|hit| !known.contains(&hit.id)).cloned());
 }
 
 fn node_of(folder: &FileEntry) -> Node {
@@ -178,6 +209,14 @@ mod tests {
     }
 
     #[test]
+    fn remote_hits_join_the_cached_ones_once() {
+        let mut all = vec![folder("a"), folder("b")];
+        merge_hits(&mut all, &[folder("b"), folder("c")]);
+        let ids: Vec<_> = all.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b", "c"]);
+    }
+
+    #[test]
     fn remote_listing_is_filtered_counted_and_sorted() {
         let request = Request {
             view: View::SharedDrives,
@@ -185,6 +224,8 @@ mod tests {
             sort: SortOrder::default(),
             search: "a".into(),
             everywhere: None,
+            filters: ResolvedFilters::default(),
+            remote_hits: Arc::default(),
             recent_limit: 100,
             open_folders: Vec::new(),
         };

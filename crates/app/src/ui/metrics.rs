@@ -527,3 +527,43 @@ pub const SKELETON_VALUE_WIDTH: Pixels = px(88.);
 /// Width of the placeholder of the storage summary, as a share of the card.
 pub const SKELETON_STORAGE_TEXT_SHARE: f32 = 0.7;
 pub const SKELETON_GRID_NAME_SHARE: f32 = 0.6;
+
+// Window controls
+/// The three controls together, from the window's right edge.
+pub const WINDOW_CONTROLS_WIDTH: Pixels = px(3. * 46. + 8.);
+
+// Path bar, command palette and advanced search
+/// Padding of the message under the path bar when a path cannot be followed.
+pub const PATH_ERROR_PADDING: Pixels = px(10.);
+
+// Advanced search filters
+/// Removable tag of an active filter, and the cross inside it.
+pub const CHIP_HEIGHT: Pixels = px(24.);
+pub const CHIP_PADDING_X: Pixels = px(10.);
+pub const CHIP_REMOVE_INSET: Pixels = px(4.);
+pub const CHIP_REMOVE_SIZE: Pixels = px(16.);
+pub const CHIP_ICON_SIZE: Pixels = px(12.);
+pub const CHIP_GAP: Pixels = px(6.);
+/// Row of chips above the listing.
+pub const CHIPS_BAR_GAP: Pixels = px(8.);
+pub const CHIPS_BAR_MARGIN_TOP: Pixels = px(8.);
+pub const CHIPS_BAR_MARGIN_BOTTOM: Pixels = px(4.);
+/// Each of the two columns of the filter menu.
+pub const FILTER_MENU_COLUMN_WIDTH: Pixels = px(232.);
+pub const FILTER_MENU_COLUMN_GAP: Pixels = px(6.);
+
+// Command palette
+pub const PALETTE_WIDTH: Pixels = px(580.);
+/// Gap between the window's top edge and the palette.
+pub const PALETTE_TOP_OFFSET: Pixels = px(84.);
+pub const PALETTE_INPUT_HEIGHT: Pixels = px(46.);
+pub const PALETTE_INPUT_PADDING_X: Pixels = px(14.);
+pub const PALETTE_INPUT_GAP: Pixels = px(10.);
+pub const PALETTE_LIST_MAX_HEIGHT: Pixels = px(380.);
+pub const PALETTE_LIST_PADDING: Pixels = px(6.);
+pub const PALETTE_ROW_HEIGHT: Pixels = px(36.);
+pub const PALETTE_ROW_PADDING_X: Pixels = px(10.);
+pub const PALETTE_ROW_GAP: Pixels = px(10.);
+pub const PALETTE_SECTION_PADDING_TOP: Pixels = px(8.);
+pub const PALETTE_FOOTER_HEIGHT: Pixels = px(30.);
+pub const PALETTE_FOOTER_GAP: Pixels = px(14.);

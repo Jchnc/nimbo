@@ -1,13 +1,17 @@
 //! The modal dialog over the window: the host that decides which dialog is
 //! up, the shared frame, and the plain message dialogs.
 
+use std::rc::Rc;
+
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, AnyView, App, Context, Entity, FontWeight, IntoElement, MouseButton, SharedString,
-    Window, deferred, div,
+    AnyElement, AnyView, App, Context, Entity, FocusHandle, FontWeight, IntoElement, MouseButton,
+    SharedString, Window, deferred, div, px,
 };
 
-use super::{confirm_dialog, move_dialog, new_folder_dialog, rename_dialog, share_dialog};
+use super::{
+    command_palette, confirm_dialog, move_dialog, new_folder_dialog, rename_dialog, share_dialog,
+};
 use crate::accounts::AccountsModel;
 use crate::drive_model::DriveModel;
 use crate::state::{Dialog, ShellState, SignInFailure};
@@ -21,6 +25,8 @@ pub struct DialogHost {
     shell: Entity<ShellState>,
     accounts: Entity<AccountsModel>,
     drive: Entity<DriveModel>,
+    /// The file list's focus, which dialogs hand the keyboard back to.
+    list_focus: FocusHandle,
     open: Option<(Dialog, Option<AnyView>)>,
 }
 
@@ -29,6 +35,7 @@ impl DialogHost {
         shell: Entity<ShellState>,
         accounts: Entity<AccountsModel>,
         drive: Entity<DriveModel>,
+        list_focus: FocusHandle,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&shell, |_, _, cx| cx.notify()).detach();
@@ -36,6 +43,7 @@ impl DialogHost {
             shell,
             accounts,
             drive,
+            list_focus,
             open: None,
         }
     }
@@ -62,6 +70,14 @@ impl DialogHost {
                 confirm_dialog::delete_forever(ids.clone(), name.clone(), shell, drive, window, cx)
             }
             Dialog::ConfirmEmptyTrash => confirm_dialog::empty_trash(shell, drive, window, cx),
+            Dialog::CommandPalette => command_palette::open(
+                shell,
+                drive,
+                self.accounts.clone(),
+                self.list_focus.clone(),
+                window,
+                cx,
+            ),
         })
     }
 }
@@ -81,17 +97,54 @@ impl Render for DialogHost {
             None => message_panel(&dialog, &self.shell, &self.accounts, cx),
         };
         let shell = self.shell.clone();
+        let placement = match dialog {
+            Dialog::CommandPalette => Placement::Top,
+            _ => Placement::Center,
+        };
         backdrop(
             panel,
+            placement,
             move |cx| shell.update(cx, |shell, cx| shell.close_dialog(cx)),
             cx,
         )
     }
 }
 
-/// The dimmed layer over the window with `panel` centered on it. Clicking
+/// Where a dialog sits on the dimmed layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Placement {
+    Center,
+    /// Near the top edge, where the list below the input has room to grow.
+    Top,
+}
+
+/// The dimmed layer over the window with `panel` placed on it. Clicking
 /// outside the panel calls `close`.
-fn backdrop(panel: AnyElement, close: impl Fn(&mut App) + 'static, cx: &App) -> AnyElement {
+///
+/// The corner holding the window controls stays clear of the layer, so
+/// minimize, maximize and close keep working while a dialog is up.
+fn backdrop(
+    panel: AnyElement,
+    placement: Placement,
+    close: impl Fn(&mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let env = cx.env();
+    let dim = env.colors().backdrop;
+    let controls = if env.os.uses_native_window_controls() {
+        px(0.)
+    } else {
+        metrics::WINDOW_CONTROLS_WIDTH
+    };
+    let close: Rc<dyn Fn(&mut App)> = Rc::new(close);
+    let layer = |close: Rc<dyn Fn(&mut App)>| {
+        div()
+            .absolute()
+            .left_0()
+            .bg(dim)
+            .occlude()
+            .on_mouse_down(MouseButton::Left, move |_, _, cx| close(cx))
+    };
     deferred(
         div()
             .absolute()
@@ -99,16 +152,36 @@ fn backdrop(panel: AnyElement, close: impl Fn(&mut App) + 'static, cx: &App) -> 
             .left_0()
             .right_0()
             .bottom_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(cx.env().colors().backdrop)
-            .occlude()
-            .on_mouse_down(MouseButton::Left, move |_, _, cx| close(cx))
+            .child(
+                layer(close.clone())
+                    .top_0()
+                    .right(controls)
+                    .h(metrics::WINDOW_CONTROL_HEIGHT),
+            )
+            .child(
+                layer(close)
+                    .top(metrics::WINDOW_CONTROL_HEIGHT)
+                    .right_0()
+                    .bottom_0(),
+            )
             .child(
                 div()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(panel),
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .flex()
+                    .justify_center()
+                    .map(|stage| match placement {
+                        Placement::Center => stage.items_center(),
+                        Placement::Top => stage.items_start().pt(metrics::PALETTE_TOP_OFFSET),
+                    })
+                    .child(
+                        div()
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .child(panel),
+                    ),
             ),
     )
     .with_priority(10)

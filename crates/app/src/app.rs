@@ -11,14 +11,15 @@ use nimbo_platform::Os;
 
 use crate::accounts::AccountsModel;
 use crate::actions::{
-    self, Dismiss, FocusSearch, GoBack, GoForward, NewFolder, Refresh, ToggleDetails,
+    self, Dismiss, EditPath, FocusSearch, GoBack, GoForward, NewFolder, OpenPalette, Refresh,
+    ToggleDetails,
 };
 use crate::assets::{self, Assets};
 use crate::bootstrap::{self, Bootstrap};
 use crate::drive_model::DriveModel;
 use crate::services::Services;
 use crate::session::Session;
-use crate::state::{Screen, ShellState};
+use crate::state::{Dialog, Screen, ShellState};
 use crate::state_map::sort_from_state;
 use crate::state_store::{self, StateStore};
 use crate::theme::{self, Env, EnvExt};
@@ -138,13 +139,23 @@ impl Shell {
         let bounds = cx.observe_window_bounds(window, |_, window, cx| {
             state_store::record_window(window, cx);
         });
+        let content = cx.new(|cx| Content::new(shell.clone(), drive.clone(), window, cx));
+        let list_focus = content.read(cx).list_focus(cx);
+        let dialog_focus = list_focus.clone();
         Self {
             sidebar: cx.new(|cx| Sidebar::new(shell.clone(), accounts.clone(), drive.clone(), cx)),
-            header: cx.new(|cx| Header::new(shell.clone(), drive.clone(), window, cx)),
-            content: cx.new(|cx| Content::new(shell.clone(), drive.clone(), window, cx)),
+            header: cx.new(|cx| Header::new(shell.clone(), drive.clone(), list_focus, window, cx)),
+            content,
             welcome: cx.new(|cx| Welcome::new(shell.clone(), accounts.clone(), window, cx)),
-            dialogs: cx
-                .new(|cx| DialogHost::new(shell.clone(), accounts.clone(), drive.clone(), cx)),
+            dialogs: cx.new(|cx| {
+                DialogHost::new(
+                    shell.clone(),
+                    accounts.clone(),
+                    drive.clone(),
+                    dialog_focus,
+                    cx,
+                )
+            }),
             drive,
             _session: session,
             shell,
@@ -162,9 +173,11 @@ impl Render for Shell {
             .key_context("Shell")
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
+                let mut refocus = false;
                 let closed = this.shell.update(cx, |shell, cx| {
                     if shell.dialog().is_some() {
                         shell.close_dialog(cx);
+                        refocus = true;
                         true
                     } else if shell.popover().is_some() {
                         shell.close_popovers(cx);
@@ -173,6 +186,10 @@ impl Render for Shell {
                         false
                     }
                 });
+                if refocus {
+                    let list = this.content.read(cx).list_focus(cx);
+                    window.focus(&list, cx);
+                }
                 if !closed {
                     let cancelled = this.drive.update(cx, |drive, cx| drive.cancel_rename(cx));
                     if cancelled {
@@ -216,6 +233,24 @@ impl Render for Shell {
                     this.drive.update(cx, |drive, cx| drive.go_forward(cx));
                 }),
             )
+            .on_action(cx.listener(|this, _: &EditPath, window, cx| {
+                if this.shell.read(cx).screen() == Screen::Ready {
+                    this.header
+                        .update(cx, |header, cx| header.edit_path(window, cx));
+                }
+            }))
+            .on_action(cx.listener(|this, _: &OpenPalette, _, cx| {
+                if this.shell.read(cx).screen() != Screen::Ready {
+                    return;
+                }
+                this.shell.update(cx, |shell, cx| {
+                    if shell.dialog() == Some(&Dialog::CommandPalette) {
+                        shell.close_dialog(cx);
+                    } else if shell.dialog().is_none() {
+                        shell.show_dialog(Dialog::CommandPalette, cx);
+                    }
+                });
+            }))
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
                 this.header
                     .update(cx, |header, cx| header.focus_search(window, cx));

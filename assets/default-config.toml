@@ -68,3 +68,10 @@ save_debounce_ms = 500      # quiet time before the window and view state is wri
 [loading]
 skeleton_delay_ms = 150     # a load must outlast this before a skeleton replaces the content
 skeleton_min_ms = 400       # once shown, a skeleton stays at least this long (0 = no minimum)
+
+[navigation]
+path_suggestions = 8        # folders proposed while typing in the path bar
+link_fetch_depth = 16       # ancestors fetched from Drive for a link to an item the cache lacks
+palette_results = 40        # entries the command palette lists at most
+palette_debounce_ms = 60    # quiet time after a keystroke before the palette searches
+palette_recent = 8          # recently used palette entries listed first

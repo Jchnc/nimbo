@@ -22,6 +22,8 @@ mod list_nav;
 mod listing;
 mod loading;
 mod navigation;
+mod palette;
+mod path_bar;
 mod selection;
 mod services;
 mod session;

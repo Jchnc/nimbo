@@ -4,6 +4,8 @@
 
 [global]
 focus_search = ["secondary-k"]
+edit_path = ["secondary-l"]
+open_palette = ["secondary-p"]
 new_folder = ["secondary-shift-n"]
 toggle_details = ["secondary-i"]
 go_back = ["alt-left"]

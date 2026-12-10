@@ -13,6 +13,7 @@
 mod actions;
 mod breakdown;
 mod load;
+mod locate;
 mod restore;
 mod select;
 mod sharing;
@@ -24,7 +25,10 @@ use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, EventEmitter, Task};
 use nimbo_config::Loading;
-use nimbo_core::{AccountId, FileEntry, FileFilter, FileId, SortKey, SortOrder, View};
+use nimbo_core::{
+    AccountId, DatePreset, EntryFilters, FileEntry, FileFilter, FileId, OwnerFilter, SortKey,
+    SortOrder, View,
+};
 
 use crate::account_services::AccountServices;
 use crate::listing::pick_sort;
@@ -38,6 +42,7 @@ use crate::state::{FolderNode, ShellState, Storage, view_title_key};
 use crate::state_map::sort_to_state;
 use crate::state_store::StateStore;
 use crate::theme::EnvExt;
+use load::ContentsSearch;
 
 pub use actions::{Toast, ToastKind};
 pub use select::SelectionInfo;
@@ -48,6 +53,18 @@ pub enum DriveEvent {
     /// The user moved to another view; per-view input such as the search
     /// box and the scroll position should reset.
     Navigated,
+    /// The entry at this index of the listing was selected on arrival (a link
+    /// to a file) and should be scrolled into view.
+    Revealed(usize),
+    /// The model set the search text itself (from the command palette).
+    SearchSet,
+}
+
+/// Drive's answer to a search inside file contents.
+#[derive(Debug, Clone)]
+struct ContentsHits {
+    search: ContentsSearch,
+    entries: Arc<Vec<FileEntry>>,
 }
 
 /// Why a listing could not be loaded.
@@ -106,6 +123,14 @@ pub struct DriveModel {
     search: String,
     /// Whole-drive query, after Enter.
     everywhere: Option<String>,
+    /// Modified and owner filters, next to the type filter.
+    filters: EntryFilters,
+    /// Whether the whole-drive query also looks inside file contents.
+    in_contents: bool,
+    /// What Drive answered to the last search inside contents.
+    contents_hits: Option<ContentsHits>,
+    /// The search inside contents that Drive has not answered yet.
+    contents_pending: Option<ContentsSearch>,
     selection: Selection,
     info: Option<SelectionInfo>,
     snapshot: Snapshot,
@@ -126,6 +151,8 @@ pub struct DriveModel {
     fetching: Option<FileId>,
     /// Folders already fetched this session.
     fetched: HashSet<FileId>,
+    /// An entry to select as soon as the listing shows it.
+    reveal: Option<FileId>,
     /// Bumped by every reload; results of older ones are dropped.
     generation: u64,
     /// Bumped when the account changes; guards tasks that outlive a reload.
@@ -174,6 +201,10 @@ impl DriveModel {
             filter: FileFilter::All,
             search: String::new(),
             everywhere: None,
+            filters: EntryFilters::default(),
+            in_contents: false,
+            contents_hits: None,
+            contents_pending: None,
             selection: Selection::default(),
             info: None,
             snapshot: Snapshot::default(),
@@ -188,6 +219,7 @@ impl DriveModel {
             registry: Registry::default(),
             fetching: None,
             fetched: HashSet::new(),
+            reveal: None,
             generation: 0,
             session: 0,
             last_progress_reload: None,
@@ -277,6 +309,7 @@ impl DriveModel {
         self.filter = FileFilter::All;
         self.search.clear();
         self.everywhere = None;
+        self.clear_advanced_filters();
         self.selection.clear();
         self.info = None;
         self.snapshot = Snapshot::default();
@@ -288,6 +321,7 @@ impl DriveModel {
         self.registry.clear();
         self.fetching = None;
         self.fetched.clear();
+        self.reveal = None;
         self.renaming = None;
         self.restoring = false;
         self.toast = None;
@@ -316,6 +350,31 @@ impl DriveModel {
         self.filter
     }
 
+    pub fn filters(&self) -> EntryFilters {
+        self.filters
+    }
+
+    /// Whether the whole-drive search looks inside file contents.
+    pub fn in_contents(&self) -> bool {
+        self.in_contents
+    }
+
+    /// Whether Drive is still answering a search inside contents; the listing
+    /// shows the cache's matches meanwhile.
+    pub fn contents_pending(&self) -> bool {
+        self.contents_pending.is_some()
+    }
+
+    /// Whether a type, date, owner or contents filter is active.
+    pub fn is_filtered(&self) -> bool {
+        self.filter != FileFilter::All || self.has_advanced_filters()
+    }
+
+    /// Whether any filter besides the type narrows the listing.
+    pub fn has_advanced_filters(&self) -> bool {
+        !self.filters.is_empty() || self.in_contents
+    }
+
     /// Entries per filter, for the filter menu.
     pub fn filter_count(&self, filter: FileFilter) -> usize {
         self.snapshot.counts.get(&filter).copied().unwrap_or(0)
@@ -329,6 +388,7 @@ impl DriveModel {
     /// Whether a search or filter narrows the listing.
     pub fn is_narrowed(&self) -> bool {
         self.filter != FileFilter::All
+            || self.has_advanced_filters()
             || !self.search.trim().is_empty()
             || self.everywhere.is_some()
     }
@@ -492,9 +552,11 @@ impl DriveModel {
     fn arrived(&mut self, cx: &mut Context<Self>) {
         self.restoring = false;
         self.renaming = None;
+        self.reveal = None;
         self.filter = FileFilter::All;
         self.search.clear();
         self.everywhere = None;
+        self.clear_advanced_filters();
         self.selection.clear();
         self.info = None;
         if self.is_remote_view() {
@@ -538,6 +600,43 @@ impl DriveModel {
         self.reload(cx);
     }
 
+    pub fn set_modified(&mut self, modified: Option<DatePreset>, cx: &mut Context<Self>) {
+        self.filters.modified = modified;
+        self.filters_changed(cx);
+    }
+
+    pub fn set_owner(&mut self, owner: Option<OwnerFilter>, cx: &mut Context<Self>) {
+        self.filters.owner = owner;
+        self.filters_changed(cx);
+    }
+
+    /// Looks inside file contents when searching the whole drive.
+    pub fn set_in_contents(&mut self, in_contents: bool, cx: &mut Context<Self>) {
+        self.in_contents = in_contents;
+        self.filters_changed(cx);
+    }
+
+    /// Drops the type, modified, owner and contents filters.
+    pub fn clear_filters(&mut self, cx: &mut Context<Self>) {
+        self.filter = FileFilter::All;
+        self.clear_advanced_filters();
+        self.filters_changed(cx);
+    }
+
+    fn clear_advanced_filters(&mut self) {
+        self.filters = EntryFilters::default();
+        self.in_contents = false;
+        self.contents_hits = None;
+        self.contents_pending = None;
+    }
+
+    /// Reloads after a filter changed. The filter menu stays open so several
+    /// can be combined.
+    fn filters_changed(&mut self, cx: &mut Context<Self>) {
+        self.reload(cx);
+        cx.notify();
+    }
+
     /// Filters the open view by name as the user types. Typing again after a
     /// whole-drive search returns to the view.
     pub fn set_search(&mut self, text: String, cx: &mut Context<Self>) {
@@ -547,6 +646,19 @@ impl DriveModel {
         self.search = text;
         self.everywhere = None;
         self.reload(cx);
+    }
+
+    /// The text of the search box.
+    pub fn search_text(&self) -> &str {
+        &self.search
+    }
+
+    /// Searches the whole drive for `query` as if it had been typed in the
+    /// search box and submitted.
+    pub fn search_for(&mut self, query: String, cx: &mut Context<Self>) {
+        self.search = query;
+        cx.emit(DriveEvent::SearchSet);
+        self.search_everywhere(cx);
     }
 
     /// Searches the whole drive for the typed text (Enter).
