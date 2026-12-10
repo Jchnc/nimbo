@@ -562,8 +562,9 @@ impl DriveModel {
         self.contents_pending = None;
     }
 
+    /// Reloads after a filter changed. The filter menu stays open so several
+    /// can be combined.
     fn filters_changed(&mut self, cx: &mut Context<Self>) {
-        self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         self.reload(cx);
         cx.notify();
     }
