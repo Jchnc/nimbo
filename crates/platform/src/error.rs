@@ -19,6 +19,12 @@ pub enum Error {
     /// The system handler for URLs failed.
     #[error("could not open URL")]
     OpenUrl(#[source] std::io::Error),
+    /// Dragging files out of the window is not available on this system.
+    #[error("dragging files out of the window is not supported on this system")]
+    DragUnsupported,
+    /// The system could not start or complete a drag.
+    #[error("the drag failed: {0}")]
+    Drag(String),
 }
 
 /// Result alias for platform operations.
