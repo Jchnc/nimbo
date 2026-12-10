@@ -58,6 +58,9 @@ WHERE f.parent_id IS NOT NULL AND up.id <> ?2 AND up.depth < 512)";
 pub(crate) const CHILDREN_OF: &str = "f.parent_id = ?1 AND (f.trashed = 0 OR \
 EXISTS (SELECT 1 FROM files p WHERE p.id = ?1 AND p.trashed = 1))";
 
+/// Bytes per `icon_kind` over what the account owns and has not trashed.
+pub(crate) const STORAGE_BY_KIND: &str = "SELECT icon_kind, COALESCE(SUM(size), 0) FROM files \nWHERE owned_by_me = 1 AND trashed = 0 AND size IS NOT NULL GROUP BY icon_kind";
+
 pub(crate) const VIEW_RECENT: &str = "f.viewed_by_me_time IS NOT NULL AND f.trashed = 0";
 pub(crate) const VIEW_STARRED: &str = "f.starred = 1 AND f.trashed = 0";
 pub(crate) const VIEW_SHARED_WITH_ME: &str = "f.shared = 1 AND f.owned_by_me = 0 AND f.trashed = 0";

@@ -272,6 +272,29 @@ impl CacheDb {
         self.list(&View::MyDriveRoot, &options)
     }
 
+    /// Bytes of the files owned by the account that are not in the trash,
+    /// per kind. Google-native documents have no size and count as zero;
+    /// kinds without any bytes are absent.
+    pub fn storage_by_kind(&self) -> Result<HashMap<nimbo_core::FileKind, u64>> {
+        self.read(|conn| {
+            let mut stmt = conn.prepare_cached(sql::STORAGE_BY_KIND)?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            })?;
+            let mut totals = HashMap::new();
+            for row in rows {
+                let (kind, bytes) = row?;
+                let kind =
+                    nimbo_core::FileKind::from_name(&kind).unwrap_or(nimbo_core::FileKind::Other);
+                let bytes = u64::try_from(bytes).unwrap_or(0);
+                if bytes > 0 {
+                    *totals.entry(kind).or_default() += bytes;
+                }
+            }
+            Ok(totals)
+        })
+    }
+
     /// One entry, with shortcut resolution as in [`list`](Self::list).
     pub fn get(&self, id: &FileId) -> Result<Option<FileEntry>> {
         use rusqlite::OptionalExtension;

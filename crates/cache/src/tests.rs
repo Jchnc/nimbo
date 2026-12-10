@@ -576,3 +576,33 @@ fn listing_a_huge_folder_is_fast() {
     assert_eq!(counts[&FileFilter::Images], 1_000);
     assert!(started.elapsed().as_millis() < 200);
 }
+
+#[test]
+fn storage_by_kind_sums_owned_untrashed_files() {
+    let (_dir, db) = open_temp();
+    let owned = |id: &str, size: u64, kind: FileKind| {
+        let mut entry = file(id, id, Some("root"), size, 1);
+        entry.kind = kind;
+        entry.owned_by_me = true;
+        entry
+    };
+    let mut trashed = owned("t", 900, FileKind::Video);
+    trashed.trashed = true;
+    let mut foreign = owned("f", 800, FileKind::Video);
+    foreign.owned_by_me = false;
+    let mut folder = folder("d", "Docs", Some("root"));
+    folder.owned_by_me = true;
+    db.upsert_files(&[
+        owned("v1", 100, FileKind::Video),
+        owned("v2", 50, FileKind::Video),
+        owned("i", 7, FileKind::Image),
+        trashed,
+        foreign,
+        folder,
+    ])
+    .unwrap();
+    let totals = db.storage_by_kind().unwrap();
+    assert_eq!(totals.get(&FileKind::Video), Some(&150));
+    assert_eq!(totals.get(&FileKind::Image), Some(&7));
+    assert_eq!(totals.len(), 2);
+}
