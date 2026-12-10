@@ -1,10 +1,12 @@
 //! The modal dialog over the window: the host that decides which dialog is
 //! up, the shared frame, and the plain message dialogs.
 
+use std::rc::Rc;
+
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, AnyView, App, Context, Entity, FontWeight, IntoElement, MouseButton, SharedString,
-    Window, deferred, div,
+    Window, deferred, div, px,
 };
 
 use super::{confirm_dialog, move_dialog, new_folder_dialog, rename_dialog, share_dialog};
@@ -91,7 +93,26 @@ impl Render for DialogHost {
 
 /// The dimmed layer over the window with `panel` centered on it. Clicking
 /// outside the panel calls `close`.
+///
+/// The corner holding the window controls stays clear of the layer, so
+/// minimize, maximize and close keep working while a dialog is up.
 fn backdrop(panel: AnyElement, close: impl Fn(&mut App) + 'static, cx: &App) -> AnyElement {
+    let env = cx.env();
+    let dim = env.colors().backdrop;
+    let controls = if env.os.uses_native_window_controls() {
+        px(0.)
+    } else {
+        metrics::WINDOW_CONTROLS_WIDTH
+    };
+    let close: Rc<dyn Fn(&mut App)> = Rc::new(close);
+    let layer = |close: Rc<dyn Fn(&mut App)>| {
+        div()
+            .absolute()
+            .left_0()
+            .bg(dim)
+            .occlude()
+            .on_mouse_down(MouseButton::Left, move |_, _, cx| close(cx))
+    };
     deferred(
         div()
             .absolute()
@@ -99,16 +120,33 @@ fn backdrop(panel: AnyElement, close: impl Fn(&mut App) + 'static, cx: &App) -> 
             .left_0()
             .right_0()
             .bottom_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(cx.env().colors().backdrop)
-            .occlude()
-            .on_mouse_down(MouseButton::Left, move |_, _, cx| close(cx))
+            .child(
+                layer(close.clone())
+                    .top_0()
+                    .right(controls)
+                    .h(metrics::WINDOW_CONTROL_HEIGHT),
+            )
+            .child(
+                layer(close)
+                    .top(metrics::WINDOW_CONTROL_HEIGHT)
+                    .right_0()
+                    .bottom_0(),
+            )
             .child(
                 div()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(panel),
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .child(panel),
+                    ),
             ),
     )
     .with_priority(10)

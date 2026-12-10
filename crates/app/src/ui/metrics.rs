@@ -499,3 +499,7 @@ pub const MARQUEE_TICK: std::time::Duration = std::time::Duration::from_millis(1
 pub const VIEW_SWITCH_ICON_SIZE: Pixels = px(15.);
 pub const VIEW_SWITCH_WIDTH: Pixels = px(32.);
 pub const GRID_NAME_LINE_HEIGHT: Pixels = px(18.);
+
+// Window controls
+/// The three controls together, from the window's right edge.
+pub const WINDOW_CONTROLS_WIDTH: Pixels = px(3. * 46. + 8.);
