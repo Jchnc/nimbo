@@ -7,7 +7,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, AnyView, App, Context, Entity, FontWeight, IntoElement, SharedString, Subscription,
-    WeakEntity, Window, div, relative,
+    Window, div, relative,
 };
 use nimbo_core::AccountId;
 
@@ -54,6 +54,8 @@ pub struct SecurityDialog {
     attempted: bool,
     /// A call that is not a long operation is in flight.
     busy: bool,
+    /// The fields are emptied at the next frame, which has a window for it.
+    needs_clear: bool,
     notice: Option<Notice>,
     _subscriptions: Vec<Subscription>,
 }
@@ -104,8 +106,8 @@ impl SecurityDialog {
             subscriptions.push(cx.subscribe_in(
                 input,
                 window,
-                |this, _, event: &InputEvent, window, cx| match event {
-                    InputEvent::PressEnter { .. } => this.enter(window, cx),
+                |this, _, event: &InputEvent, _, cx| match event {
+                    InputEvent::PressEnter { .. } => this.enter(cx),
                     InputEvent::Change => {
                         this.notice = None;
                         cx.notify();
@@ -128,6 +130,7 @@ impl SecurityDialog {
             use_biometric,
             attempted: false,
             busy: false,
+            needs_clear: false,
             notice: None,
             _subscriptions: subscriptions,
         }
@@ -191,40 +194,45 @@ impl SecurityDialog {
     }
 
     /// Enter in a field does what the dialog's main button does.
-    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn enter(&mut self, cx: &mut Context<Self>) {
         match (self.phase(cx), self.page) {
-            (Phase::Disabled, _) => self.enable(window, cx),
-            (Phase::Unlocked, Page::ChangePassword) => self.change_password(window, cx),
-            (Phase::Unlocked, Page::TurnOff) => self.turn_off(window, cx),
+            (Phase::Disabled, _) => self.enable(cx),
+            (Phase::Unlocked, Page::ChangePassword) => self.change_password(cx),
+            (Phase::Unlocked, Page::TurnOff) => self.turn_off(cx),
             _ => {}
         }
     }
 
-    /// Reports an operation's outcome back to the dialog.
-    fn outcome(&self, cx: &Context<Self>, success: Notice) -> (WeakEntity<Self>, Done) {
-        let _ = cx;
-        let this = cx.weak_entity();
-        let weak = this.clone();
-        let done: Done = Box::new(move |result, cx| {
+    /// The callback that reports an operation's outcome back to the dialog.
+    /// A success shows `success` (if any) and moves to `next`, with the
+    /// fields cleared; a failure stays where it is and says what went wrong.
+    fn outcome(&self, cx: &Context<Self>, success: Option<Notice>, next: Option<Page>) -> Done {
+        let weak = cx.weak_entity();
+        Box::new(move |result, cx| {
             weak.update(cx, |this, cx| {
                 this.busy = false;
-                this.notice = Some(match result {
-                    Ok(()) => success,
-                    Err(Failure::WrongPassword) => Notice::WrongPassword,
-                    Err(Failure::RetryLater) => Notice::RetryLater,
-                    Err(Failure::BiometricUnavailable | Failure::BiometricCancelled) => {
-                        Notice::BiometricFailed
+                this.notice = match result {
+                    Ok(()) => {
+                        if let Some(page) = next {
+                            this.page = page;
+                            this.needs_clear = true;
+                        }
+                        success
                     }
-                    Err(Failure::Other) => Notice::Generic,
-                });
+                    Err(Failure::WrongPassword) => Some(Notice::WrongPassword),
+                    Err(Failure::RetryLater) => Some(Notice::RetryLater),
+                    Err(Failure::BiometricUnavailable | Failure::BiometricCancelled) => {
+                        Some(Notice::BiometricFailed)
+                    }
+                    Err(Failure::Other) => Some(Notice::Generic),
+                };
                 cx.notify();
             })
             .ok();
-        });
-        (this, done)
+        })
     }
 
-    fn enable(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+    fn enable(&mut self, cx: &mut Context<Self>) {
         self.attempted = true;
         if self.issue(cx).is_some() {
             cx.notify();
@@ -233,20 +241,14 @@ impl SecurityDialog {
         let password = self.text(&self.password, cx);
         let account = self.account.clone();
         let biometric = self.use_biometric && self.lock.read(cx).biometric_kind().is_some();
-        let (_, done) = self.outcome(cx, Notice::PasswordChanged);
-        // The notice of a success is not wanted here: the settings page follows.
-        let done: Done = Box::new(move |result, cx| {
-            let failed = result.is_err();
-            done(result, cx);
-            let _ = failed;
-        });
+        let done = self.outcome(cx, None, Some(Page::Settings));
         self.lock.update(cx, |lock, cx| {
             lock.enable(account, password, biometric, done, cx);
         });
         cx.notify();
     }
 
-    fn change_password(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn change_password(&mut self, cx: &mut Context<Self>) {
         self.attempted = true;
         if self.issue(cx).is_some() || self.text(&self.current, cx).is_empty() {
             cx.notify();
@@ -254,23 +256,21 @@ impl SecurityDialog {
         }
         let (current, new) = (self.text(&self.current, cx), self.text(&self.password, cx));
         let account = self.account.clone();
-        let (this, done) = self.outcome(cx, Notice::PasswordChanged);
+        let done = self.outcome(cx, Some(Notice::PasswordChanged), Some(Page::Settings));
         self.busy = true;
         self.lock.update(cx, |lock, cx| {
             lock.change_password(account, current, new, done, cx);
         });
-        // Success returns to the settings; a failure stays on this page.
-        let _ = (this, window);
         cx.notify();
     }
 
-    fn turn_off(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+    fn turn_off(&mut self, cx: &mut Context<Self>) {
         let password = self.text(&self.password, cx);
         if password.is_empty() {
             return;
         }
         let account = self.account.clone();
-        let (_, done) = self.outcome(cx, Notice::Generic);
+        let done = self.outcome(cx, None, Some(Page::Settings));
         self.busy = true;
         self.lock.update(cx, |lock, cx| {
             lock.disable(account, password, done, cx);
@@ -280,7 +280,7 @@ impl SecurityDialog {
 
     fn set_biometric(&mut self, enabled: bool, cx: &mut Context<Self>) {
         let account = self.account.clone();
-        let (_, done) = self.outcome(cx, Notice::PasswordChanged);
+        let done = self.outcome(cx, None, None);
         self.busy = true;
         self.lock.update(cx, |lock, cx| {
             lock.set_biometric(account, enabled, done, cx);
@@ -408,6 +408,32 @@ fn row(
                 })),
         )
         .child(div().flex_none().child(control))
+        .into_any_element()
+}
+
+/// A setting whose control is too wide to sit beside its text: the control
+/// goes below it.
+fn stacked_row(
+    colors: &Colors,
+    title: String,
+    text: Option<String>,
+    control: impl IntoElement,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(metrics::SECURITY_FIELDS_GAP)
+        .child(
+            div()
+                .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                .children(text.map(|text| {
+                    div()
+                        .text_size(metrics::FONT_SIZE_SMALL)
+                        .text_color(colors.text2)
+                        .child(text)
+                })),
+        )
+        .child(control)
         .into_any_element()
 }
 
@@ -575,7 +601,7 @@ impl SecurityDialog {
                     .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
                 Button::primary("security-enable", env.t("security.enable"))
                     .disabled(!ready)
-                    .on_click(cx.listener(|this, _, window, cx| this.enable(window, cx))),
+                    .on_click(cx.listener(|this, _, _, cx| this.enable(cx))),
             ]))
             .into_any_element()
     }
@@ -631,7 +657,7 @@ impl SecurityDialog {
             }
             segmented
         };
-        rows.push(row(
+        rows.push(stacked_row(
             colors,
             env.t("security.idle.title"),
             Some(env.t("security.idle.text")),
@@ -751,6 +777,23 @@ impl SecurityDialog {
             );
         }
 
+        let account_actions = div()
+            .flex()
+            .gap(metrics::DIALOG_ACTIONS_GAP)
+            .child(
+                Button::outline("security-change", env.t("security.change_password")).on_click(
+                    cx.listener(|this, _, window, cx| {
+                        this.go(Page::ChangePassword, window, cx);
+                    }),
+                ),
+            )
+            .child(
+                Button::outline("security-off", env.t("security.disable")).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.go(Page::TurnOff, window, cx);
+                    },
+                )),
+            );
         let body = div()
             .id("security-body")
             .flex()
@@ -759,53 +802,18 @@ impl SecurityDialog {
             .max_h(metrics::SECURITY_BODY_MAX_HEIGHT)
             .overflow_y_scroll()
             .child(group(colors, rows))
+            .child(account_actions)
             .child(note(env.t("security.no_recovery"), colors.text2))
             .children(self.notice_line(env, cx));
         surface()
             .child(header(env, env.t("security.status_on")))
             .child(body)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .mt(metrics::DIALOG_ACTIONS_MARGIN_TOP)
-                    .child(
-                        div()
-                            .flex()
-                            .gap(metrics::DIALOG_ACTIONS_GAP)
-                            .child(
-                                Button::outline(
-                                    "security-change",
-                                    env.t("security.change_password"),
-                                )
-                                .on_click(cx.listener(
-                                    |this, _, window, cx| {
-                                        this.go(Page::ChangePassword, window, cx);
-                                    },
-                                )),
-                            )
-                            .child(
-                                Button::outline("security-off", env.t("security.disable"))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.go(Page::TurnOff, window, cx);
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap(metrics::DIALOG_ACTIONS_GAP)
-                            .child(
-                                Button::outline("security-lock-now", env.t("security.lock_now"))
-                                    .on_click(cx.listener(|this, _, _, cx| this.lock_now(cx))),
-                            )
-                            .child(
-                                Button::primary("security-done", env.t("common.close"))
-                                    .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
-                            ),
-                    ),
-            )
+            .child(actions([
+                Button::outline("security-lock-now", env.t("security.lock_now"))
+                    .on_click(cx.listener(|this, _, _, cx| this.lock_now(cx))),
+                Button::primary("security-done", env.t("common.close"))
+                    .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
+            ]))
             .into_any_element()
     }
 
@@ -831,7 +839,7 @@ impl SecurityDialog {
                 ),
                 Button::primary("security-save", env.t("security.change_confirm"))
                     .disabled(!ready || self.busy)
-                    .on_click(cx.listener(|this, _, window, cx| this.change_password(window, cx))),
+                    .on_click(cx.listener(|this, _, _, cx| this.change_password(cx))),
             ]))
             .into_any_element()
     }
@@ -851,7 +859,7 @@ impl SecurityDialog {
                 ),
                 Button::danger("security-turn-off", env.t("security.disable_confirm"))
                     .disabled(!ready)
-                    .on_click(cx.listener(|this, _, window, cx| this.turn_off(window, cx))),
+                    .on_click(cx.listener(|this, _, _, cx| this.turn_off(cx))),
             ]))
             .into_any_element()
     }
@@ -912,7 +920,15 @@ impl SecurityDialog {
 }
 
 impl Render for SecurityDialog {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if std::mem::take(&mut self.needs_clear) {
+            for input in [&self.password, &self.repeat, &self.current] {
+                input.update(cx, |input, cx| input.set_value("", window, cx));
+            }
+            self.attempted = false;
+            let first = self.password.clone();
+            first.update(cx, |input, cx| input.focus(window, cx));
+        }
         let entry = self.lock.read(cx).entry(&self.account).cloned();
         let element = match entry {
             Some(entry) if entry.work.is_some() => {

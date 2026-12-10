@@ -634,18 +634,21 @@ impl LockScreen {
             .child(
                 div()
                     .flex()
-                    .justify_end()
-                    .gap(metrics::DIALOG_ACTIONS_GAP)
+                    .flex_col()
+                    .gap(metrics::LOCK_LINKS_GAP)
                     .w_full()
-                    .child(
-                        Button::outline("lock-forgot-cancel", env.t("common.cancel")).on_click(
-                            cx.listener(|this, _, window, cx| this.set_forgot(false, window, cx)),
-                        ),
-                    )
-                    .child(
+                    .child(full_width(
                         Button::danger("lock-forgot-confirm", env.t("lock.forgot_confirm"))
+                            .grow()
                             .on_click(cx.listener(|this, _, _, cx| this.wipe(cx))),
-                    ),
+                    ))
+                    .child(full_width(
+                        Button::outline("lock-forgot-cancel", env.t("common.cancel"))
+                            .grow()
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.set_forgot(false, window, cx)
+                            })),
+                    )),
             )
             .into_any_element()
     }
