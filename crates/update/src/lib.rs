@@ -414,14 +414,15 @@ mod tests {
 
     #[test]
     fn only_the_installed_copy_updates_itself() {
-        let local = Path::new(r"C:\Users\me\AppData\Local");
-        assert!(is_installed(
-            &local.join(r"Programs\Nimbo\nimbo.exe"),
-            local
-        ));
-        assert!(!is_installed(
-            Path::new(r"F:\dev\nimbo\target\release\nimbo.exe"),
-            local
-        ));
+        // Built with `join` so the separators are right on every platform.
+        let local = Path::new("home").join("AppData").join("Local");
+        let installed = local.join("Programs").join("Nimbo").join("nimbo.exe");
+        let portable = Path::new("dev")
+            .join("nimbo")
+            .join("target")
+            .join("release")
+            .join("nimbo.exe");
+        assert!(is_installed(&installed, &local));
+        assert!(!is_installed(&portable, &local));
     }
 }
