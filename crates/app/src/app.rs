@@ -3,8 +3,9 @@
 use anyhow::Result;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Context, Entity, FocusHandle, MouseButton, NavigationDirection, TitlebarOptions,
-    Window, WindowBounds, WindowDecorations, WindowOptions, div, point, relative, size,
+    App, Bounds, Context, Entity, FocusHandle, MouseButton, NavigationDirection, Subscription,
+    TitlebarOptions, Window, WindowBounds, WindowDecorations, WindowOptions, div, point, relative,
+    size,
 };
 use nimbo_platform::Os;
 
@@ -18,6 +19,8 @@ use crate::drive_model::DriveModel;
 use crate::services::Services;
 use crate::session::Session;
 use crate::state::{Screen, ShellState};
+use crate::state_map::sort_from_state;
+use crate::state_store::{self, StateStore};
 use crate::theme::{self, Env, EnvExt};
 use crate::transfers_model::TransfersModel;
 use crate::ui::metrics;
@@ -43,6 +46,7 @@ fn start(env: Env, cx: &mut App) -> Result<()> {
     let services = Services::new(&env)?;
     cx.set_global(env);
     cx.set_global(services);
+    StateStore::install(cx);
     TransfersModel::install(cx);
     theme::sync_component_theme(cx);
     actions::bind_keys(&keymap, cx);
@@ -62,13 +66,15 @@ fn start(env: Env, cx: &mut App) -> Result<()> {
 
 fn window_options(cx: &App) -> WindowOptions {
     let env = cx.env();
-    let bounds = Bounds::centered(
-        None,
-        size(metrics::WINDOW_WIDTH, metrics::WINDOW_HEIGHT),
-        cx,
-    );
+    let window_bounds = state_store::restored_window(cx).unwrap_or_else(|| {
+        WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(metrics::WINDOW_WIDTH, metrics::WINDOW_HEIGHT),
+            cx,
+        ))
+    });
     WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_bounds: Some(window_bounds),
         titlebar: Some(TitlebarOptions {
             title: Some(env.meta.name.clone().into()),
             appears_transparent: true,
@@ -97,15 +103,22 @@ struct Shell {
     drive: Entity<DriveModel>,
     _session: Entity<Session>,
     focus: FocusHandle,
+    _bounds: Subscription,
 }
 
 impl Shell {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let layout = cx.env().config.layout.clone();
-        let shell =
-            cx.new(|_| ShellState::new(layout.details_open).with_view_mode(layout.view_mode));
+        let details_open = StateStore::get(cx)
+            .details_open
+            .unwrap_or(layout.details_open);
+        let shell = cx.new(|_| ShellState::new(details_open).with_view_mode(layout.view_mode));
         let accounts = cx.new(|_| AccountsModel::default());
-        let drive = cx.new(|_| DriveModel::new(shell.clone()));
+        let sort = StateStore::get(cx)
+            .sort
+            .map(sort_from_state)
+            .unwrap_or_default();
+        let drive = cx.new(|_| DriveModel::new(shell.clone(), sort));
         let session = cx.new(|cx| Session::new(shell.clone(), accounts.clone(), drive.clone(), cx));
 
         let focus = cx.focus_handle();
@@ -119,6 +132,9 @@ impl Shell {
             })
             .detach();
         }
+        let bounds = cx.observe_window_bounds(window, |_, window, cx| {
+            state_store::record_window(window, cx);
+        });
         Self {
             sidebar: cx.new(|cx| Sidebar::new(shell.clone(), accounts.clone(), drive.clone(), cx)),
             header: cx.new(|cx| Header::new(shell.clone(), drive.clone(), window, cx)),
@@ -130,6 +146,7 @@ impl Shell {
             _session: session,
             shell,
             focus,
+            _bounds: bounds,
         }
     }
 }

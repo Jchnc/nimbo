@@ -206,6 +206,7 @@ impl DriveModel {
         self.shell.update(cx, |shell, cx| {
             shell.set_location(self.history.current().clone(), self.location_node(), cx)
         });
+        self.remember_place(cx);
         self.refresh_info(cx);
         cx.notify();
     }

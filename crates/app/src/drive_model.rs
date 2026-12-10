@@ -13,6 +13,7 @@
 mod actions;
 mod breakdown;
 mod load;
+mod restore;
 mod select;
 mod sharing;
 mod sidebar;
@@ -32,6 +33,8 @@ use crate::shared_drives::Registry;
 use crate::sidebar_tree::{SidebarFolder, SidebarTree};
 use crate::snapshot::Snapshot;
 use crate::state::{FolderNode, ShellState, Storage, view_title_key};
+use crate::state_map::sort_to_state;
+use crate::state_store::StateStore;
 use crate::theme::EnvExt;
 
 pub use actions::{Toast, ToastKind};
@@ -133,6 +136,8 @@ pub struct DriveModel {
     toast_timer: Option<Task<()>>,
     /// The entry whose name is edited in its row.
     renaming: Option<FileId>,
+    /// The saved place of the account is being checked; nothing is listed yet.
+    restoring: bool,
     /// Numbers rows that exist only until Drive answers.
     sequence: u64,
     /// Counts finished sharing changes, so an open dialog knows to read again.
@@ -151,13 +156,13 @@ impl std::fmt::Debug for DriveModel {
 }
 
 impl DriveModel {
-    pub fn new(shell: Entity<ShellState>) -> Self {
+    pub fn new(shell: Entity<ShellState>, sort: SortOrder) -> Self {
         Self {
             shell,
             account: None,
             histories: HashMap::new(),
             history: History::new(View::MyDriveRoot),
-            sort: SortOrder::default(),
+            sort,
             filter: FileFilter::All,
             search: String::new(),
             everywhere: None,
@@ -182,6 +187,7 @@ impl DriveModel {
             toast: None,
             toast_timer: None,
             renaming: None,
+            restoring: false,
             sequence: 0,
             sharing_revision: 0,
         }
@@ -193,10 +199,13 @@ impl DriveModel {
     pub fn attach(&mut self, services: Arc<AccountServices>, cx: &mut Context<Self>) {
         self.park();
         let id = services.id().clone();
-        self.history = self
-            .histories
-            .remove(&id)
-            .unwrap_or_else(|| History::new(View::MyDriveRoot));
+        let parked = self.histories.remove(&id);
+        // The first time an account shows up in this run, it reopens where it was left.
+        let saved = parked
+            .is_none()
+            .then(|| StateStore::get(cx).accounts.get(id.as_str()).cloned())
+            .flatten();
+        self.history = parked.unwrap_or_else(|| History::new(View::MyDriveRoot));
         self.quota = services.quota().as_ref().map(sync::storage_from);
         self.synced = services.is_synced();
         self.pump = self.start_pump(&services, cx);
@@ -205,7 +214,10 @@ impl DriveModel {
         self.sidebar = self.sidebars.remove(&id).unwrap_or_default();
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         cx.emit(DriveEvent::Navigated);
-        self.reload(cx);
+        match saved {
+            Some(saved) => self.restore_place(saved, cx),
+            None => self.reload(cx),
+        }
         self.refresh_breakdown(cx);
         cx.notify();
     }
@@ -249,6 +261,7 @@ impl DriveModel {
         self.fetching = None;
         self.fetched.clear();
         self.renaming = None;
+        self.restoring = false;
         self.toast = None;
         self.toast_timer = None;
     }
@@ -429,6 +442,7 @@ impl DriveModel {
 
     /// Common tail of every move: a fresh start in the (new) current view.
     fn arrived(&mut self, cx: &mut Context<Self>) {
+        self.restoring = false;
         self.renaming = None;
         self.filter = FileFilter::All;
         self.search.clear();
@@ -443,6 +457,7 @@ impl DriveModel {
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         cx.emit(DriveEvent::Navigated);
         self.reload(cx);
+        self.remember_place(cx);
         cx.notify();
     }
 
@@ -460,6 +475,8 @@ impl DriveModel {
     /// Sorts by `key`, or flips the direction when it is already the key.
     pub fn set_sort(&mut self, key: SortKey, cx: &mut Context<Self>) {
         self.sort = pick_sort(self.sort, key);
+        let sort = sort_to_state(self.sort);
+        StateStore::update(cx, |state| state.sort = Some(sort));
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         self.reload(cx);
     }

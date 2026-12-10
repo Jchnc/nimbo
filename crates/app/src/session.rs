@@ -16,6 +16,7 @@ use crate::accounts::{Account, AccountCommand, AccountsModel};
 use crate::drive_model::DriveModel;
 use crate::services::Services;
 use crate::state::{Dialog, Screen, ShellState, SignInFailure};
+use crate::state_store::StateStore;
 use crate::theme::EnvExt;
 use crate::transfers_model::TransfersModel;
 
@@ -91,6 +92,7 @@ impl Session {
             return;
         }
         self.sync_accounts(cx);
+        self.apply_saved_active(cx);
         self.show_active(cx);
     }
 
@@ -114,6 +116,51 @@ impl Session {
         let active = auth.active();
         self.accounts
             .update(cx, |model, cx| model.set(accounts, active, cx));
+        let known: Vec<String> = self
+            .accounts
+            .read(cx)
+            .accounts()
+            .iter()
+            .map(|account| account.id.as_str().to_owned())
+            .collect();
+        StateStore::update(cx, |state| {
+            state.retain_accounts(&known.iter().map(String::as_str).collect::<Vec<_>>());
+        });
+    }
+
+    /// At startup, the account that was active when the app last ran takes
+    /// precedence over the manager's own record, as long as it is still signed in.
+    fn apply_saved_active(&mut self, cx: &mut Context<Self>) {
+        let accounts = self.accounts.read(cx).accounts().to_vec();
+        let known: Vec<&str> = accounts.iter().map(|account| account.id.as_str()).collect();
+        let Some(saved) = StateStore::get(cx)
+            .resolve_active(&known)
+            .map(AccountId::new)
+        else {
+            return;
+        };
+        if self.accounts.read(cx).active_id() == Some(&saved) {
+            return;
+        }
+        self.accounts
+            .update(cx, |model, cx| model.set(accounts, Some(saved.clone()), cx));
+        self.remember_active(saved, cx);
+    }
+
+    /// Has the account manager keep `id` as the active account across runs.
+    fn remember_active(&mut self, id: AccountId, cx: &mut Context<Self>) {
+        let Some(auth) = self.auth.clone() else {
+            return;
+        };
+        let saved = cx
+            .global::<Services>()
+            .spawn(async move { auth.set_active(&id) });
+        cx.spawn(async move |_, _| {
+            if let Ok(Err(error)) = saved.await {
+                tracing::warn!(%error, "could not remember the active account");
+            }
+        })
+        .detach();
     }
 
     /// Shows the active account's content, or the welcome screen when no
@@ -121,6 +168,8 @@ impl Session {
     /// already open is skipped.
     fn show_active(&mut self, cx: &mut Context<Self>) {
         let active = self.accounts.read(cx).active_id().cloned();
+        let remembered = active.as_ref().map(|id| id.as_str().to_owned());
+        StateStore::update(cx, |state| state.active_account = remembered);
         self.shell.update(cx, |shell, cx| {
             let screen = if active.is_some() {
                 Screen::Ready
@@ -258,25 +307,13 @@ impl Session {
     }
 
     fn switch(&mut self, id: AccountId, cx: &mut Context<Self>) {
-        let Some(auth) = self.auth.clone() else {
-            return;
-        };
         // Switch in the UI right away; persisting the choice happens behind it.
         let accounts = self.accounts.read(cx).accounts().to_vec();
         self.accounts
             .update(cx, |model, cx| model.set(accounts, Some(id.clone()), cx));
         self.shell.update(cx, |shell, cx| shell.close_dialog(cx));
         self.show_active(cx);
-        let target = id;
-        let saved = cx
-            .global::<Services>()
-            .spawn(async move { auth.set_active(&target) });
-        cx.spawn(async move |_, _| {
-            if let Ok(Err(error)) = saved.await {
-                tracing::warn!(%error, "could not remember the active account");
-            }
-        })
-        .detach();
+        self.remember_active(id, cx);
     }
 
     fn sign_out(&mut self, id: AccountId, cx: &mut Context<Self>) {

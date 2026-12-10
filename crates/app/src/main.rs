@@ -25,6 +25,8 @@ mod shared_drives;
 mod sidebar_tree;
 mod snapshot;
 mod state;
+mod state_map;
+mod state_store;
 mod storage;
 mod theme;
 mod transfer_text;

@@ -18,11 +18,12 @@ impl DriveModel {
     /// Expands or collapses a folder of the tree. Expanding shows what is
     /// known at once and reads the subfolders from the cache.
     pub fn toggle_sidebar_folder(&mut self, id: FileId, cx: &mut Context<Self>) {
-        if !self.sidebar.toggle(&id) {
-            cx.notify();
+        let expanding = self.sidebar.toggle(&id);
+        self.remember_place(cx);
+        cx.notify();
+        if !expanding {
             return;
         }
-        cx.notify();
         let Some(account) = self.account.clone() else {
             return;
         };
