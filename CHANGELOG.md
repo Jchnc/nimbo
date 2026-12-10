@@ -13,10 +13,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Sorting from the table headers: click a column to sort by it and again to flip the direction; the active column shows an arrow. The grid has a sort button in its toolbar. The header sort button is gone.
 - Marquee selection: drag over empty space to select what the rectangle touches (Ctrl or Shift adds to the selection, the list scrolls near its edges). Icon and name remain the handle for dragging entries to a folder.
 - Arrow, Home, End and Page keys move the selection in every view mode (Left and Right in the grid); Shift extends it.
+- A themed scrollbar on the file list and the sidebar. Themes gain `scrollbar_thumb` and `scrollbar_thumb_hover` colors.
 
 ### Fixed
 
 - The selection bar no longer panics when a selection disables one of its actions.
+- Deep paths no longer overflow the header: the breadcrumb measures its room and folds the folders farthest from the open one behind a "…" menu, and names too long for it are cut short. The search box narrows before the path does.
+- Size and Modified keep a minimum width in narrow windows; Name and Type give up room instead.
+- A divider separates the sidebar tree from the storage and account footer.
 
 ### Changed
 

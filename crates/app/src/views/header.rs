@@ -1,7 +1,8 @@
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, FontWeight, IntoElement, Window, deferred, div, relative,
+    AnyElement, Context, Entity, FontWeight, IntoElement, Pixels, Window, canvas, deferred, div,
+    px, relative,
 };
 use nimbo_config::ViewMode;
 use nimbo_core::{FileFilter, View};
@@ -15,7 +16,9 @@ use crate::drive_model::{Crumb, DriveEvent, DriveModel, Label};
 use crate::state::{Popover, ShellState};
 use crate::theme::{Env, EnvExt, save_view_mode};
 use crate::transfers_model::TransfersModel;
-use crate::ui::components::{Button, CountBadge, FilterDot, Icon, IconButton, Kbd, Segmented};
+use crate::ui::components::{
+    Button, CountBadge, FilterDot, Icon, IconButton, Kbd, Menu, MenuItem, Segmented,
+};
 use crate::ui::metrics;
 
 const FOCUS_SEARCH_ACTION: &str = "focus_search";
@@ -25,6 +28,8 @@ pub struct Header {
     shell: Entity<ShellState>,
     drive: Entity<DriveModel>,
     search: Entity<InputState>,
+    /// Room the location had when last drawn; unknown before the first frame.
+    location_width: Option<Pixels>,
 }
 
 impl Header {
@@ -68,6 +73,7 @@ impl Header {
             shell,
             drive,
             search,
+            location_width: None,
         }
     }
 
@@ -100,7 +106,7 @@ impl Header {
             )
     }
 
-    fn location(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn location(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let env = cx.env();
         let colors = env.colors().clone();
         let drive = self.drive.read(cx);
@@ -112,7 +118,7 @@ impl Header {
             }
         };
         let title = resolve(drive.title());
-        let trail: Vec<(Crumb, String)> = drive
+        let mut trail: Vec<(Crumb, String)> = drive
             .breadcrumb()
             .into_iter()
             .map(|crumb| {
@@ -121,47 +127,163 @@ impl Header {
             })
             .collect();
 
-        let crumbs = trail
-            .into_iter()
-            .enumerate()
-            .flat_map(|(index, (crumb, name))| {
-                let view = crumb.view;
-                let crumb = div()
-                    .id(("crumb", index))
-                    .flex()
-                    .items_center()
-                    .h(metrics::ICON_BUTTON_SIZE)
-                    .px(metrics::BREADCRUMB_PADDING_X)
-                    .rounded(metrics::RADIUS_CONTROL)
-                    .text_color(colors.text2)
-                    .cursor_pointer()
-                    .occlude()
-                    .hover(|style| style.bg(colors.hover).text_color(colors.text))
-                    .child(name)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.drive
-                            .update(cx, |drive, cx| drive.navigate(view.clone(), cx));
-                    }))
-                    .into_any_element();
-                let separator = div().text_color(colors.text3).child("/").into_any_element();
-                [crumb, separator]
-            });
+        let padding = 2. * f32::from(metrics::BREADCRUMB_PADDING_X);
+        let measure = |text: &str, size, weight| f32::from(text_width(window, text, size, weight));
+        let widths = PathWidths {
+            crumbs: trail
+                .iter()
+                .map(|(_, name)| {
+                    (measure(name, metrics::FONT_SIZE_BASE, FontWeight::NORMAL) + padding)
+                        .min(f32::from(metrics::BREADCRUMB_CRUMB_MAX_WIDTH))
+                })
+                .collect(),
+            fold: f32::from(metrics::ICON_BUTTON_SIZE),
+            separator: measure("/", metrics::FONT_SIZE_BASE, FontWeight::NORMAL)
+                + 2. * f32::from(metrics::BREADCRUMB_GAP),
+            title: measure(&title, metrics::FONT_SIZE_TITLE, FontWeight::SEMIBOLD) + padding,
+        };
+        let fit = widths.fit(self.location_width.map_or(f32::INFINITY, f32::from));
+        let tail = trail.split_off(trail.len() - fit.tail);
+        let folded = trail.split_off(usize::from(fit.root));
+        let shown_root = trail;
 
+        let path_open = self.shell.read(cx).popover() == Some(Popover::Path);
+        let separator = || {
+            div()
+                .flex_none()
+                .text_color(colors.text3)
+                .child("/")
+                .into_any_element()
+        };
+        let crumb = |index: usize, (crumb, name): (Crumb, String), cx: &mut Context<Self>| {
+            let view = crumb.view;
+            div()
+                .id(("crumb", index))
+                .flex()
+                .flex_none()
+                .items_center()
+                .max_w(metrics::BREADCRUMB_CRUMB_MAX_WIDTH)
+                .h(metrics::ICON_BUTTON_SIZE)
+                .px(metrics::BREADCRUMB_PADDING_X)
+                .rounded(metrics::RADIUS_CONTROL)
+                .text_size(metrics::FONT_SIZE_BASE)
+                .text_color(colors.text2)
+                .cursor_pointer()
+                .occlude()
+                .hover(|style| style.bg(colors.hover).text_color(colors.text))
+                .child(truncated(name))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.drive
+                        .update(cx, |drive, cx| drive.navigate(view.clone(), cx));
+                }))
+                .into_any_element()
+        };
+
+        let mut items = Vec::new();
+        for (index, entry) in shown_root.into_iter().enumerate() {
+            items.push(crumb(index, entry, cx));
+            items.push(separator());
+        }
+        if !folded.is_empty() {
+            items.push(self.folded_crumbs(folded, path_open).into_any_element());
+            items.push(separator());
+        }
+        let first_tail = usize::from(fit.root) + 1;
+        for (offset, entry) in tail.into_iter().enumerate() {
+            items.push(crumb(first_tail + offset, entry, cx));
+            items.push(separator());
+        }
+
+        let header = cx.entity();
         div()
+            .relative()
             .flex()
+            .flex_1()
             .items_center()
             .gap(metrics::BREADCRUMB_GAP)
             .ml(metrics::BREADCRUMB_MARGIN_LEFT)
-            .min_w_0()
-            .children(crumbs)
+            .min_w(metrics::BREADCRUMB_MIN_WIDTH)
+            .overflow_hidden()
+            .child(
+                canvas(
+                    move |bounds, _, cx| {
+                        header.update(cx, |header, cx| {
+                            header.set_location_width(bounds.size.width, cx)
+                        });
+                    },
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
+            .children(items)
             .child(
                 div()
+                    .min_w_0()
                     .px(metrics::BREADCRUMB_PADDING_X)
                     .text_size(metrics::FONT_SIZE_TITLE)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .whitespace_nowrap()
-                    .child(title),
+                    .child(truncated(title)),
             )
+    }
+
+    /// Remembers the room the location had, refitting the path when it changed.
+    fn set_location_width(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let changed = self
+            .location_width
+            .is_none_or(|known| (known - width).abs() > px(0.5));
+        if changed {
+            self.location_width = Some(width);
+            cx.notify();
+        }
+    }
+
+    /// "…" in place of the middle of a long path, listing the folded folders.
+    fn folded_crumbs(&self, folded: Vec<(Crumb, String)>, open: bool) -> impl IntoElement {
+        let shell = self.shell.clone();
+        let toggle = IconButton::new("path-folded", IconName::Ellipsis)
+            .selected(open)
+            .on_press({
+                let shell = shell.clone();
+                move |_, _, cx| {
+                    shell.update(cx, |shell, cx| shell.toggle_popover(Popover::Path, cx))
+                }
+            });
+        let items = folded
+            .into_iter()
+            .enumerate()
+            .map(|(index, (crumb, name))| {
+                let (drive, shell) = (self.drive.clone(), self.shell.clone());
+                MenuItem::new(("path-folder", index))
+                    .icon(IconName::Folder)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .max_w(metrics::BREADCRUMB_MENU_MAX_WIDTH)
+                            .child(truncated(name)),
+                    )
+                    .on_click(move |_, _, cx| {
+                        shell.update(cx, |shell, cx| shell.close_popover(Popover::Path, cx));
+                        drive.update(cx, |drive, cx| drive.navigate(crumb.view.clone(), cx));
+                    })
+            });
+        let menu = Menu::new().children(items);
+        div()
+            .relative()
+            .flex_none()
+            .child(toggle)
+            .when(open, |anchor| {
+                anchor.child(deferred(
+                    div()
+                        .absolute()
+                        .top(relative(1.))
+                        .left_0()
+                        .pt(metrics::MENU_OFFSET)
+                        .on_mouse_down_out(close_on_outside_press(shell, Popover::Path))
+                        .child(menu),
+                ))
+            })
     }
 
     fn search_box(&self, env: &Env) -> impl IntoElement {
@@ -173,10 +295,10 @@ impl Header {
             .map(|keystroke| shortcut_label(env.os, keystroke));
         div()
             .flex()
-            .flex_none()
             .items_center()
             .gap(metrics::SEARCH_GAP)
             .w(metrics::SEARCH_WIDTH)
+            .min_w(metrics::SEARCH_MIN_WIDTH)
             .h(metrics::SEARCH_HEIGHT)
             .pl(metrics::SEARCH_PADDING_LEFT)
             .pr(metrics::SEARCH_PADDING_RIGHT)
@@ -318,8 +440,86 @@ impl Header {
     }
 }
 
+/// How wide each part of the location is drawn, in pixels.
+struct PathWidths {
+    /// Every crumb of the breadcrumb, root first.
+    crumbs: Vec<f32>,
+    /// The "…" button standing for folded crumbs.
+    fold: f32,
+    /// A separator with the gaps on both sides of it.
+    separator: f32,
+    title: f32,
+}
+
+/// Which crumbs stay visible: the root or not, and how many of the parents
+/// closest to the open folder. Everything in between folds behind "…".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PathFit {
+    root: bool,
+    tail: usize,
+}
+
+impl PathWidths {
+    /// The fullest path that fits in `available`: the whole trail, else the
+    /// root and as many close parents as fit, else just "…" and the title.
+    fn fit(&self, available: f32) -> PathFit {
+        let count = self.crumbs.len();
+        if count == 0 {
+            return PathFit {
+                root: false,
+                tail: 0,
+            };
+        }
+        let step = |width: f32| width + self.separator;
+        let whole = self.crumbs.iter().copied().map(step).sum::<f32>() + self.title;
+        if whole <= available {
+            return PathFit {
+                root: true,
+                tail: count - 1,
+            };
+        }
+        let base = step(self.crumbs[0]) + step(self.fold) + self.title;
+        (0..count - 1)
+            .rev()
+            .map(|tail| {
+                let parents: f32 = self.crumbs[count - tail..].iter().copied().map(step).sum();
+                (tail, base + parents)
+            })
+            .find(|&(_, width)| width <= available)
+            .map_or(
+                PathFit {
+                    root: false,
+                    tail: 0,
+                },
+                |(tail, _)| PathFit { root: true, tail },
+            )
+    }
+}
+
+/// The drawn width of `text` in the interface font.
+fn text_width(window: &Window, text: &str, size: Pixels, weight: FontWeight) -> Pixels {
+    let mut style = window.text_style();
+    style.font_family = metrics::FONT_UI.into();
+    style.font_weight = weight;
+    let run = style.to_run(text.len());
+    window
+        .text_system()
+        .shape_line(text.to_owned().into(), size, &[run], None)
+        .width
+}
+
+/// A single line of text cut short with an ellipsis when it does not fit.
+fn truncated(text: String) -> impl IntoElement {
+    div()
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .child(text)
+}
+
 impl Render for Header {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let env = cx.env();
         let has_window_controls = !env.os.uses_native_window_controls();
         let mut header = div()
@@ -338,8 +538,7 @@ impl Render for Header {
                     .right_0(),
             )
             .child(self.history_buttons(cx))
-            .child(self.location(cx))
-            .child(div().flex_1())
+            .child(self.location(window, cx))
             .children(self.empty_trash_button(cx))
             .child(self.search_box(cx.env()))
             .child(self.controls(cx))
@@ -348,5 +547,74 @@ impl Render for Header {
             header = header.pr(metrics::PANEL_MARGIN_RIGHT);
         }
         header
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn widths(crumbs: &[f32]) -> PathWidths {
+        PathWidths {
+            crumbs: crumbs.to_vec(),
+            fold: 20.,
+            separator: 10.,
+            title: 100.,
+        }
+    }
+
+    #[test]
+    fn a_path_that_fits_is_shown_whole() {
+        let path = widths(&[60., 80., 80.]);
+        assert_eq!(
+            path.fit(400.),
+            PathFit {
+                root: true,
+                tail: 2
+            }
+        );
+    }
+
+    #[test]
+    fn a_narrow_path_folds_the_parents_farthest_from_the_open_folder() {
+        let path = widths(&[60., 80., 80., 80.]);
+        // Root, "…" and the title take 70 + 30 + 100; each parent adds 90.
+        assert_eq!(
+            path.fit(290.),
+            PathFit {
+                root: true,
+                tail: 1
+            }
+        );
+        assert_eq!(
+            path.fit(380.),
+            PathFit {
+                root: true,
+                tail: 2
+            }
+        );
+    }
+
+    #[test]
+    fn without_room_for_the_root_only_the_fold_and_title_remain() {
+        let path = widths(&[60., 80.]);
+        assert_eq!(
+            path.fit(150.),
+            PathFit {
+                root: false,
+                tail: 0
+            }
+        );
+    }
+
+    #[test]
+    fn views_without_a_trail_show_only_their_title() {
+        assert_eq!(
+            widths(&[]).fit(10.),
+            PathFit {
+                root: false,
+                tail: 0
+            }
+        );
     }
 }

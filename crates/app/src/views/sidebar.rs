@@ -1,7 +1,8 @@
+use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, FontWeight, MouseButton, Pixels, SharedString, Window, deferred,
-    div, px, relative,
+    AnyElement, Context, Entity, FontWeight, MouseButton, Pixels, ScrollHandle, SharedString,
+    Window, deferred, div, px, relative,
 };
 use nimbo_core::{FileId, View};
 use nimbo_platform::Os;
@@ -27,6 +28,7 @@ pub struct Sidebar {
     shell: Entity<ShellState>,
     accounts: Entity<AccountsModel>,
     drive: Entity<DriveModel>,
+    scroll: ScrollHandle,
 }
 
 impl Sidebar {
@@ -43,6 +45,7 @@ impl Sidebar {
             shell,
             accounts,
             drive,
+            scroll: ScrollHandle::new(),
         }
     }
 
@@ -439,6 +442,9 @@ impl Sidebar {
             .flex_none()
             .flex_col()
             .gap(metrics::FOOTER_GAP)
+            .pt(metrics::FOOTER_PADDING_TOP)
+            .border_t_1()
+            .border_color(colors.border)
             .children(storage)
             .child(account_row)
     }
@@ -494,17 +500,28 @@ impl Render for Sidebar {
             // tree is taller than the window; the footer stays in place.
             .child(
                 div()
-                    .id("sidebar-scroll")
-                    .flex()
-                    .flex_col()
+                    .relative()
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .child(Self::nav_list(primary))
-                    .child(self.collapsible_title(tree_open, env.t("sidebar.my_drive"), &colors))
-                    .child(Self::nav_list(folders))
-                    .child(Self::section_title(env.t("sidebar.more"), &colors))
-                    .child(Self::nav_list(more)),
+                    .child(
+                        div()
+                            .id("sidebar-scroll")
+                            .flex()
+                            .flex_col()
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                            .child(Self::nav_list(primary))
+                            .child(self.collapsible_title(
+                                tree_open,
+                                env.t("sidebar.my_drive"),
+                                &colors,
+                            ))
+                            .child(Self::nav_list(folders))
+                            .child(Self::section_title(env.t("sidebar.more"), &colors))
+                            .child(Self::nav_list(more)),
+                    )
+                    .child(Scrollbar::vertical(&self.scroll)),
             )
             .child(self.footer(cx))
     }

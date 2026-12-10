@@ -77,6 +77,7 @@ pub const SECTION_TITLE_PADDING_TOP: Pixels = px(18.);
 pub const SECTION_TITLE_PADDING_X: Pixels = px(10.);
 pub const SECTION_TITLE_PADDING_BOTTOM: Pixels = px(6.);
 pub const FOOTER_GAP: Pixels = px(10.);
+pub const FOOTER_PADDING_TOP: Pixels = px(10.);
 pub const STORAGE_PADDING_X: Pixels = px(10.);
 pub const STORAGE_GAP: Pixels = px(6.);
 pub const STORAGE_PADDING_Y: Pixels = px(4.);
@@ -131,7 +132,14 @@ pub const ICON_BUTTON_PADDING_X: Pixels = px(8.);
 pub const BREADCRUMB_GAP: Pixels = px(4.);
 pub const BREADCRUMB_MARGIN_LEFT: Pixels = px(6.);
 pub const BREADCRUMB_PADDING_X: Pixels = px(6.);
+/// Widest a folder name in the breadcrumb gets before it is cut short.
+pub const BREADCRUMB_CRUMB_MAX_WIDTH: Pixels = px(160.);
+/// Narrowest the location gets; the search box gives up width before it does.
+pub const BREADCRUMB_MIN_WIDTH: Pixels = px(200.);
+/// Widest a folder name gets in the menu of folded folders.
+pub const BREADCRUMB_MENU_MAX_WIDTH: Pixels = px(320.);
 pub const SEARCH_WIDTH: Pixels = px(260.);
+pub const SEARCH_MIN_WIDTH: Pixels = px(160.);
 pub const SEARCH_HEIGHT: Pixels = px(32.);
 pub const SEARCH_GAP: Pixels = px(8.);
 pub const SEARCH_PADDING_LEFT: Pixels = px(10.);
@@ -196,11 +204,40 @@ pub const SCROLLBAR_GUTTER: Pixels = px(12.);
 pub const TABLE_HEADER_HEIGHT: Pixels = px(36.);
 pub const TABLE_CELL_PADDING_X: Pixels = px(12.);
 pub const CHECKBOX_SIZE: Pixels = px(16.);
-pub const COLUMN_CHECK: f32 = 0.05;
-pub const COLUMN_NAME: f32 = 0.45;
-pub const COLUMN_MODIFIED: f32 = 0.20;
-pub const COLUMN_TYPE: f32 = 0.18;
-pub const COLUMN_SIZE: f32 = 0.12;
+/// A table column: its share of the row, the narrowest it gets, and whether
+/// it gives up width (cutting its text short) when the row is too narrow.
+#[derive(Debug, Clone, Copy)]
+pub struct Column {
+    pub share: f32,
+    pub min_width: Pixels,
+    pub shrinks: bool,
+}
+
+pub const COLUMN_CHECK: Column = Column {
+    share: 0.05,
+    min_width: px(40.),
+    shrinks: false,
+};
+pub const COLUMN_NAME: Column = Column {
+    share: 0.45,
+    min_width: px(0.),
+    shrinks: true,
+};
+pub const COLUMN_MODIFIED: Column = Column {
+    share: 0.20,
+    min_width: px(120.),
+    shrinks: false,
+};
+pub const COLUMN_TYPE: Column = Column {
+    share: 0.18,
+    min_width: px(0.),
+    shrinks: true,
+};
+pub const COLUMN_SIZE: Column = Column {
+    share: 0.12,
+    min_width: px(96.),
+    shrinks: false,
+};
 pub const EMPTY_PADDING_Y: Pixels = px(72.);
 pub const EMPTY_PADDING_X: Pixels = px(24.);
 pub const EMPTY_GAP: Pixels = px(10.);

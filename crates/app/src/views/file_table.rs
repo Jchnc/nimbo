@@ -45,7 +45,7 @@ use crate::ui::components::{Checkbox, Icon};
 use crate::ui::metrics;
 
 /// The columns of the table that can be sorted, left to right.
-const SORT_COLUMNS: [(SortKey, &str, f32); 4] = [
+const SORT_COLUMNS: [(SortKey, &str, metrics::Column); 4] = [
     (SortKey::Name, "table.name", metrics::COLUMN_NAME),
     (
         SortKey::Modified,

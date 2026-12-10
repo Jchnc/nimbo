@@ -60,6 +60,7 @@ icons! {
     Cloud => "cloud",
     CloudUpload => "cloud-upload",
     Download => "download",
+    Ellipsis => "ellipsis",
     ExternalLink => "external-link",
     File => "file",
     Folder => "folder",

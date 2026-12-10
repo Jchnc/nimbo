@@ -24,11 +24,13 @@ use crate::theme::{Env, EnvExt};
 use crate::ui::components::{Checkbox, FileIcon, FileIconSize};
 use crate::ui::metrics;
 
-/// A table cell taking `share` of the row.
-pub fn cell(share: f32) -> Div {
+/// A table cell laid out as `column` says.
+pub fn cell(column: metrics::Column) -> Div {
     div()
         .flex_none()
-        .w(relative(share))
+        .w(relative(column.share))
+        .min_w(column.min_width)
+        .when(column.shrinks, |cell| cell.flex_shrink(1.))
         .px(metrics::TABLE_CELL_PADDING_X)
 }
 

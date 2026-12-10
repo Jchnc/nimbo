@@ -27,6 +27,8 @@ pub enum Popover {
     Account,
     Appearance,
     Transfers,
+    /// The folders folded out of a long breadcrumb.
+    Path,
     /// The menu of a row, at the point that was right-clicked.
     Context,
 }
