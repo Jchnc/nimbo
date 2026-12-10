@@ -21,7 +21,8 @@ pub use app_meta::AppMeta;
 pub use catalog::Catalog;
 pub use color::{ColorParseError, Rgba};
 pub use config::{
-    Appearance, Auth, Config, Export, Layout, OAuth, Runtime, SyncSettings, Transfers, Ui, ViewMode,
+    Appearance, Auth, Config, Export, Layout, Loading, Logging, OAuth, Runtime, StateSettings,
+    SyncSettings, Transfers, Ui, ViewMode,
 };
 pub use error::{Error, Result};
 pub use i18n::I18n;

@@ -53,3 +53,13 @@ drawing = "png"
 # [oauth]
 # client_id = ""
 # client_secret = ""
+
+[logging]
+retention_days = 7          # daily log files kept; older ones are deleted at startup
+
+[state]
+save_debounce_ms = 500      # quiet time before the window and view state is written to state.toml
+
+[loading]
+skeleton_delay_ms = 150     # a load must outlast this before a skeleton replaces the content
+skeleton_min_ms = 400       # once shown, a skeleton stays at least this long (0 = no minimum)
