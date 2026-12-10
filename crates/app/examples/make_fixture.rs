@@ -237,6 +237,75 @@ fn big_folder(clock: &Clock) -> Result<Vec<FileEntry>> {
         .collect()
 }
 
+/// Copies of files from the mockup in other folders, for the free-up-space
+/// view. The checksum follows the size here, so equal sizes are duplicates.
+fn duplicate_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
+    let copies = [
+        (
+            "dup-0",
+            "gameplay-demo (copia).mp4",
+            "video/mp4",
+            "backups",
+            2_458 * MB,
+            clock.days_ago(6, 22)?,
+        ),
+        (
+            "dup-1",
+            "gameplay-demo-viejo.mp4",
+            "video/mp4",
+            "g-builds",
+            2_458 * MB,
+            clock.days_ago(30, 9)?,
+        ),
+        (
+            "dup-2",
+            "build-final (1).zip",
+            "application/zip",
+            "builds",
+            4_300 * MB,
+            clock.days_ago(2, 18)?,
+        ),
+        (
+            "dup-3",
+            "soundtrack.flac",
+            "audio/flac",
+            "backups",
+            486 * MB,
+            clock.days_ago(40, 20)?,
+        ),
+        (
+            "dup-4",
+            "soundtrack (copia).flac",
+            "audio/flac",
+            "portfolio",
+            486 * MB,
+            clock.days_ago(9, 10)?,
+        ),
+        (
+            "dup-5",
+            "portada-steam copia.png",
+            "image/png",
+            "assets",
+            3 * MB + MB / 10,
+            clock.days_ago(14, 12)?,
+        ),
+        (
+            "dup-6",
+            "GDD roguelite (1).pdf",
+            "application/pdf",
+            "portfolio",
+            1_800 * 1024,
+            clock.days_ago(18, 16)?,
+        ),
+    ];
+    Ok(copies
+        .into_iter()
+        .map(|(id, name, mime, parent, size, modified)| {
+            file(id, name, mime, parent, size, modified)
+        })
+        .collect())
+}
+
 fn main() -> Result<()> {
     let path: PathBuf = std::env::args_os()
         .nth(1)
@@ -252,6 +321,7 @@ fn main() -> Result<()> {
 
     db.set_state(state_keys::ROOT_ID, ROOT)?;
     db.upsert_files(&mockup_entries(&clock)?)?;
+    db.upsert_files(&duplicate_entries(&clock)?)?;
     for batch in big_folder(&clock)?.chunks(BATCH) {
         db.upsert_files(batch)?;
     }
