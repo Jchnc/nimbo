@@ -23,6 +23,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A divider separates the sidebar tree from the storage and account footer.
 - The window controls stay in place in narrow windows: the toolbar gives up room instead, and the search box narrows before the title is cut short.
 - The selected sidebar item is no longer clipped at the edges of the scrolling area.
+- The selection bar fits narrow lists: when its labels do not fit, buttons become icons with tooltips, and as a last resort the count drops its noun.
 
 ### Changed
 

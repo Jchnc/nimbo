@@ -432,6 +432,7 @@ impl Render for FileTable {
         let arrangement = self.arrangement(mode, cx);
         self.marquee
             .update(cx, |marquee, _| marquee.set_arrangement(arrangement));
+        let list_width = self.marquee.read(cx).width();
         let list = self.list_frame(cx);
         let env = cx.env();
         let (count, status, view, narrowed, selected) = {
@@ -507,9 +508,16 @@ impl Render for FileTable {
             Status::Failed(error) => Some(load_error_toast(error, &self.drive, env)),
             _ => None,
         })
-        .children(
-            (selected > 0).then(|| selection_bar(selected, view == View::Trash, &self.drive, env)),
-        )
+        .children((selected > 0).then(|| {
+            selection_bar(
+                selected,
+                view == View::Trash,
+                &self.drive,
+                list_width,
+                window,
+                env,
+            )
+        }))
         .children(toast)
         .children(context_menu(&self.shell, &self.drive, cx))
     }

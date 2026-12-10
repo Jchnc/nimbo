@@ -381,6 +381,8 @@ pub const ICON_SIZE_TOAST: Pixels = px(16.);
 
 // Floating selection bar
 pub const SELECTION_BAR_BOTTOM: Pixels = px(18.);
+/// Least room kept between the bar and the sides of the list.
+pub const SELECTION_BAR_INSET: Pixels = px(12.);
 pub const SELECTION_BAR_HEIGHT: Pixels = px(44.);
 pub const SELECTION_BAR_PADDING_LEFT: Pixels = px(14.);
 pub const SELECTION_BAR_PADDING_RIGHT: Pixels = px(6.);
