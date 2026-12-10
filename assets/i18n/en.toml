@@ -329,3 +329,10 @@ other = "Other"
 free = "Free"
 of_total = "of {total}"
 percent_used = "{value}% used"
+
+[path_bar]
+placeholder = "Type a path or paste a Drive link"
+not_found = "There is no folder named “{name}” on that path"
+shared_drive = "Paths inside shared drives cannot be typed"
+unknown_link = "The link does not point to anything in this Drive"
+failed = "Could not open the path: {reason}"

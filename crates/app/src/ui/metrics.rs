@@ -503,3 +503,7 @@ pub const GRID_NAME_LINE_HEIGHT: Pixels = px(18.);
 // Window controls
 /// The three controls together, from the window's right edge.
 pub const WINDOW_CONTROLS_WIDTH: Pixels = px(3. * 46. + 8.);
+
+// Path bar, command palette and advanced search
+/// Padding of the message under the path bar when a path cannot be followed.
+pub const PATH_ERROR_PADDING: Pixels = px(10.);

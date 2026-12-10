@@ -10,7 +10,7 @@ use nimbo_platform::Os;
 
 use crate::accounts::AccountsModel;
 use crate::actions::{
-    self, Dismiss, FocusSearch, GoBack, GoForward, NewFolder, Refresh, ToggleDetails,
+    self, Dismiss, EditPath, FocusSearch, GoBack, GoForward, NewFolder, Refresh, ToggleDetails,
 };
 use crate::assets::{self, Assets};
 use crate::bootstrap::{self, Bootstrap};
@@ -119,10 +119,12 @@ impl Shell {
             })
             .detach();
         }
+        let content = cx.new(|cx| Content::new(shell.clone(), drive.clone(), window, cx));
+        let list_focus = content.read(cx).list_focus(cx);
         Self {
             sidebar: cx.new(|cx| Sidebar::new(shell.clone(), accounts.clone(), drive.clone(), cx)),
-            header: cx.new(|cx| Header::new(shell.clone(), drive.clone(), window, cx)),
-            content: cx.new(|cx| Content::new(shell.clone(), drive.clone(), window, cx)),
+            header: cx.new(|cx| Header::new(shell.clone(), drive.clone(), list_focus, window, cx)),
+            content,
             welcome: cx.new(|cx| Welcome::new(shell.clone(), accounts.clone(), window, cx)),
             dialogs: cx
                 .new(|cx| DialogHost::new(shell.clone(), accounts.clone(), drive.clone(), cx)),
@@ -196,6 +198,12 @@ impl Render for Shell {
                     this.drive.update(cx, |drive, cx| drive.go_forward(cx));
                 }),
             )
+            .on_action(cx.listener(|this, _: &EditPath, window, cx| {
+                if this.shell.read(cx).screen() == Screen::Ready {
+                    this.header
+                        .update(cx, |header, cx| header.edit_path(window, cx));
+                }
+            }))
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
                 this.header
                     .update(cx, |header, cx| header.focus_search(window, cx));

@@ -329,3 +329,10 @@ other = "Otros"
 free = "Libre"
 of_total = "de {total}"
 percent_used = "{value} % usado"
+
+[path_bar]
+placeholder = "Escribe una ruta o pega un enlace de Drive"
+not_found = "No existe la carpeta «{name}» en esa ruta"
+shared_drive = "Las rutas dentro de unidades compartidas no se pueden escribir"
+unknown_link = "El enlace no apunta a nada de este Drive"
+failed = "No se pudo abrir la ruta: {reason}"

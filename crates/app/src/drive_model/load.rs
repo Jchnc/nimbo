@@ -202,6 +202,7 @@ impl DriveModel {
         self.snapshot = snapshot;
         self.selection.retain_listed(&self.snapshot.entries);
         self.fetch_if_missing(cx);
+        self.apply_reveal(cx);
         self.status = self.derive_status();
         self.shell.update(cx, |shell, cx| {
             shell.set_location(self.history.current().clone(), self.location_node(), cx)

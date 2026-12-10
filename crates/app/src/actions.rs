@@ -9,6 +9,7 @@ actions!(
     nimbo,
     [
         FocusSearch,
+        EditPath,
         ToggleDetails,
         GoBack,
         GoForward,
@@ -79,6 +80,7 @@ pub fn bind_keys(keymap: &Keymap, cx: &mut App) {
 fn action_named(name: &str) -> Option<Box<dyn Action>> {
     Some(match name {
         "focus_search" => Box::new(FocusSearch),
+        "edit_path" => Box::new(EditPath),
         "toggle_details" => Box::new(ToggleDetails),
         "go_back" => Box::new(GoBack),
         "go_forward" => Box::new(GoForward),

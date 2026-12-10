@@ -105,8 +105,14 @@ impl FileTable {
         .detach();
         cx.observe(&shell, |_, _, cx| cx.notify()).detach();
         cx.observe(&drive, |_, _, cx| cx.notify()).detach();
-        cx.subscribe(&drive, |this, _, event, _| match event {
+        cx.subscribe(&drive, |this, _, event, cx| match event {
             DriveEvent::Navigated => this.scroll.scroll_to_item(0, ScrollStrategy::Top),
+            DriveEvent::Revealed(index) => {
+                let mode = this.shell.read(cx).view_mode();
+                let row = this.arrangement(mode, cx).row_of(*index);
+                this.scroll.scroll_to_item(row, ScrollStrategy::Center);
+                cx.notify();
+            }
         })
         .detach();
         let scroll = UniformListScrollHandle::new();

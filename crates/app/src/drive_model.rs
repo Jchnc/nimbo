@@ -13,6 +13,7 @@
 mod actions;
 mod breakdown;
 mod load;
+mod locate;
 mod select;
 mod sharing;
 mod sidebar;
@@ -43,6 +44,9 @@ pub enum DriveEvent {
     /// The user moved to another view; per-view input such as the search
     /// box and the scroll position should reset.
     Navigated,
+    /// The entry at this index of the listing was selected on arrival (a link
+    /// to a file) and should be scrolled into view.
+    Revealed(usize),
 }
 
 /// Why a listing could not be loaded.
@@ -121,6 +125,8 @@ pub struct DriveModel {
     fetching: Option<FileId>,
     /// Folders already fetched this session.
     fetched: HashSet<FileId>,
+    /// An entry to select as soon as the listing shows it.
+    reveal: Option<FileId>,
     /// Bumped by every reload; results of older ones are dropped.
     generation: u64,
     /// Bumped when the account changes; guards tasks that outlive a reload.
@@ -175,6 +181,7 @@ impl DriveModel {
             registry: Registry::default(),
             fetching: None,
             fetched: HashSet::new(),
+            reveal: None,
             generation: 0,
             session: 0,
             last_progress_reload: None,
@@ -248,6 +255,7 @@ impl DriveModel {
         self.registry.clear();
         self.fetching = None;
         self.fetched.clear();
+        self.reveal = None;
         self.renaming = None;
         self.toast = None;
         self.toast_timer = None;
@@ -430,6 +438,7 @@ impl DriveModel {
     /// Common tail of every move: a fresh start in the (new) current view.
     fn arrived(&mut self, cx: &mut Context<Self>) {
         self.renaming = None;
+        self.reveal = None;
         self.filter = FileFilter::All;
         self.search.clear();
         self.everywhere = None;
