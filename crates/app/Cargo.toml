@@ -28,7 +28,7 @@ bytes = "1"
 futures.workspace = true
 jiff.workspace = true
 reqwest = { workspace = true, features = ["rustls", "http2"] }
-tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time"] }
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
