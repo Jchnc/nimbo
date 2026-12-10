@@ -5,6 +5,7 @@
 //! through [`SyncEvent`]s. Optimistic edits and the transfer queue persist in
 //! the same database; [`CacheDb`] implements [`nimbo_transfer::SessionStore`].
 
+mod cleanup;
 mod db;
 mod error;
 mod events;
@@ -21,6 +22,7 @@ mod tests;
 #[cfg(test)]
 mod testutil;
 
+pub use cleanup::DuplicateGroup;
 pub use db::CacheDb;
 pub use error::{CacheError, Result, SyncError};
 pub use events::SyncEvent;
