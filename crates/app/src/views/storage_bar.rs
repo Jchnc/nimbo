@@ -2,11 +2,13 @@
 //! usados"), a bar split by kind of file and, on hover, the legend.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyView, App, Context, Hsla, Render, Window, div, relative};
+use gpui_kit::{
+    AnyView, App, Context, FontWeight, Hsla, Pixels, Render, Window, div, px, relative,
+};
 use nimbo_core::FileType;
 
 use crate::drive_model::DriveModel;
-use crate::format::{storage_size, storage_usage};
+use crate::format::{storage_percent, storage_size, storage_usage};
 use crate::state::Storage;
 use crate::storage::{Segment, StorageCategory};
 use crate::theme::{Colors, EnvExt};
@@ -26,19 +28,12 @@ fn category_color(category: StorageCategory, colors: &Colors) -> Hsla {
     }
 }
 
-/// The summary and bar for the account's quota; `None` while it is unknown.
-pub fn storage_block(drive: &DriveModel, cx: &App) -> Option<impl IntoElement> {
-    let storage = drive.quota()?;
-    let segments = drive.storage_segments();
-    let env = cx.env();
-    let colors = env.colors().clone();
-    let summary = storage_usage(&env.i18n, storage);
-    let tooltip = Legend::new(storage, &segments, cx);
-
-    let bar = div()
+/// A bar split by category over a track standing for the free space.
+fn usage_bar(segments: &[Segment], height: Pixels, colors: &Colors) -> impl IntoElement {
+    div()
         .flex()
         .gap(metrics::STORAGE_SEGMENT_GAP)
-        .h(metrics::STORAGE_BAR_HEIGHT)
+        .h(height)
         .overflow_hidden()
         .rounded(metrics::RADIUS_FULL)
         .bg(colors.hover)
@@ -48,8 +43,18 @@ pub fn storage_block(drive: &DriveModel, cx: &App) -> Option<impl IntoElement> {
                 .h_full()
                 .w(relative(segment.fraction))
                 .min_w(metrics::STORAGE_SEGMENT_MIN_WIDTH)
-                .bg(category_color(segment.category, &colors))
-        }));
+                .bg(category_color(segment.category, colors))
+        }))
+}
+
+/// The summary and bar for the account's quota; `None` while it is unknown.
+pub fn storage_block(drive: &DriveModel, cx: &App) -> Option<impl IntoElement> {
+    let storage = drive.quota()?;
+    let segments = drive.storage_segments();
+    let env = cx.env();
+    let colors = env.colors().clone();
+    let summary = storage_usage(&env.i18n, storage);
+    let legend = Legend::new(storage, &segments, cx);
 
     Some(
         div()
@@ -63,102 +68,166 @@ pub fn storage_block(drive: &DriveModel, cx: &App) -> Option<impl IntoElement> {
             .text_size(metrics::FONT_SIZE_SMALL)
             .text_color(colors.text2)
             .child(div().truncate().child(summary))
-            .child(bar)
-            .tooltip(move |_, cx| AnyView::from(cx.new(|_| tooltip.clone()))),
+            .child(usage_bar(&segments, metrics::STORAGE_BAR_HEIGHT, &colors))
+            .tooltip(move |_, cx| AnyView::from(cx.new(|_| legend.clone()))),
     )
 }
 
-/// One line of the legend.
+/// One category of the legend.
 #[derive(Debug, Clone)]
 struct Row {
     color: Hsla,
+    /// Outlines the swatch of a color too close to the card to stand out.
+    outline: Option<Hsla>,
     label: String,
     size: String,
 }
 
-/// The hover card with the breakdown by kind.
+/// The hover card: how much is used out of the quota, the bar again, and
+/// the categories from largest to smallest, with the free space apart.
 #[derive(Debug, Clone)]
 struct Legend {
-    title: String,
     colors: Colors,
+    title: String,
+    used: String,
+    of_total: Option<String>,
+    percent: Option<String>,
+    segments: Vec<Segment>,
     rows: Vec<Row>,
+    free: Option<Row>,
 }
 
 impl Legend {
     fn new(storage: Storage, segments: &[Segment], cx: &App) -> Self {
         let env = cx.env();
+        let i18n = &env.i18n;
         let colors = env.colors().clone();
-        let mut rows: Vec<Row> = segments
+        let mut by_size = segments.to_vec();
+        by_size.sort_by_key(|segment| std::cmp::Reverse(segment.bytes));
+        let rows = by_size
             .iter()
             .map(|segment| Row {
                 color: category_color(segment.category, &colors),
+                outline: None,
                 label: env.t(segment.category.label_key()),
-                size: storage_size(&env.i18n, segment.bytes),
+                size: storage_size(i18n, segment.bytes),
             })
             .collect();
-        if let Some(total) = storage.total {
-            rows.push(Row {
-                color: colors.border,
-                label: env.t("storage.free"),
-                size: storage_size(&env.i18n, total.saturating_sub(storage.used)),
-            });
-        }
+        let free = storage.total.map(|total| Row {
+            color: colors.hover,
+            outline: Some(colors.border),
+            label: env.t("storage.free"),
+            size: storage_size(i18n, total.saturating_sub(storage.used)),
+        });
         Self {
             title: env.t("storage.title"),
-            colors,
+            used: storage_size(i18n, storage.used),
+            of_total: storage.total.map(|total| {
+                env.t_with("storage.of_total", &[("total", &storage_size(i18n, total))])
+            }),
+            percent: storage_percent(i18n, storage),
+            segments: segments.to_vec(),
             rows,
+            free,
+            colors,
         }
+    }
+
+    fn row(row: &Row, colors: &Colors) -> impl IntoElement {
+        div()
+            .flex()
+            .items_center()
+            .gap(metrics::STORAGE_LEGEND_ROW_GAP)
+            .h(metrics::STORAGE_LEGEND_ROW_HEIGHT)
+            .child(
+                div()
+                    .flex_none()
+                    .size(metrics::STORAGE_DOT_SIZE)
+                    .rounded(metrics::STORAGE_DOT_RADIUS)
+                    .bg(row.color)
+                    .when_some(row.outline, |dot, outline| {
+                        dot.border_1().border_color(outline)
+                    }),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(colors.text)
+                    .child(row.label.clone()),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(colors.text2)
+                    .child(row.size.clone()),
+            )
     }
 }
 
 impl Render for Legend {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let colors = &self.colors;
+        let rule = || div().h(px(1.)).bg(colors.border);
+        let heading = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .text_size(metrics::FONT_SIZE_CAPTION)
+            .text_color(colors.text2)
+            .child(self.title.clone())
+            .children(self.percent.clone());
+        let amount = div()
+            .flex()
+            .items_baseline()
+            .gap(metrics::STORAGE_LEGEND_AMOUNT_GAP)
+            .child(
+                div()
+                    .text_size(metrics::FONT_SIZE_TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(colors.text)
+                    .child(self.used.clone()),
+            )
+            .children(
+                self.of_total
+                    .clone()
+                    .map(|total| div().text_color(colors.text2).child(total)),
+            );
         div()
             .flex()
             .flex_col()
-            .gap(metrics::STORAGE_TOOLTIP_GAP)
+            .gap(metrics::STORAGE_LEGEND_SECTION_GAP)
             .w(metrics::STORAGE_TOOLTIP_WIDTH)
             .p(metrics::STORAGE_TOOLTIP_PADDING)
             .border_1()
             .border_color(colors.border)
             .rounded(metrics::RADIUS_MENU)
             .bg(colors.panel)
-            .text_color(colors.text)
             .text_size(metrics::FONT_SIZE_SMALL)
             .shadow(colors.shadow.clone())
             .child(
                 div()
-                    .text_size(metrics::FONT_SIZE_BASE)
-                    .font_weight(gpui_kit::FontWeight::MEDIUM)
-                    .child(self.title.clone()),
+                    .flex()
+                    .flex_col()
+                    .gap(metrics::STORAGE_LEGEND_HEADING_GAP)
+                    .child(heading)
+                    .child(amount),
             )
+            .child(usage_bar(
+                &self.segments,
+                metrics::STORAGE_LEGEND_BAR_HEIGHT,
+                colors,
+            ))
+            .child(rule())
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(metrics::STORAGE_TOOLTIP_ROW_GAP)
-                    .children(self.rows.iter().map(|row| {
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(metrics::STORAGE_TOOLTIP_GAP)
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .size(metrics::STORAGE_DOT_SIZE)
-                                    .rounded(metrics::RADIUS_FULL)
-                                    .bg(row.color),
-                            )
-                            .child(div().flex_1().min_w_0().truncate().child(row.label.clone()))
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .text_color(colors.text2)
-                                    .font_family(metrics::FONT_MONO)
-                                    .child(row.size.clone()),
-                            )
-                    })),
+                    .children(self.rows.iter().map(|row| Self::row(row, colors))),
             )
+            .when_some(self.free.as_ref(), |card, free| {
+                card.child(rule()).child(Self::row(free, colors))
+            })
     }
 }

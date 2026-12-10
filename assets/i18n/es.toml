@@ -46,7 +46,6 @@ transfers = "Transferencias"
 view_table = "Vista de tabla"
 view_compact = "Tabla compacta"
 view_grid = "Vista de cuadrícula"
-empty_trash = "Vaciar papelera"
 
 [window]
 minimize = "Minimizar"
@@ -60,6 +59,8 @@ name = "Nombre"
 modified = "Modificado"
 type = "Tipo"
 size = "Tamaño"
+trash_notice = "Los elementos se eliminan para siempre a los 30 días."
+empty_trash = "Vaciar papelera"
 
 [types]
 folder = "Carpeta"
@@ -326,3 +327,5 @@ documents = "Documentos"
 archives = "Comprimidos"
 other = "Otros"
 free = "Libre"
+of_total = "de {total}"
+percent_used = "{value} % usado"

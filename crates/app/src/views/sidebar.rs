@@ -503,12 +503,17 @@ impl Render for Sidebar {
                     .relative()
                     .flex_1()
                     .min_h_0()
+                    // Spans the full sidebar width so the ring of the selected
+                    // item is not clipped at the scroll edges.
+                    .mx(-metrics::SIDEBAR_PADDING_X)
                     .child(
                         div()
                             .id("sidebar-scroll")
                             .flex()
                             .flex_col()
                             .size_full()
+                            .px(metrics::SIDEBAR_PADDING_X)
+                            .py(metrics::RING_WIDTH)
                             .overflow_y_scroll()
                             .track_scroll(&self.scroll)
                             .child(Self::nav_list(primary))

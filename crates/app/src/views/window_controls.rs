@@ -79,6 +79,7 @@ impl RenderOnce for WindowControls {
         };
         div()
             .flex()
+            .flex_none()
             .self_start()
             .ml(metrics::WINDOW_CONTROLS_MARGIN_LEFT)
             .child(control(

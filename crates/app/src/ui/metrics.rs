@@ -102,11 +102,16 @@ pub const SIDEBAR_CHEVRON_RADIUS: Pixels = px(5.);
 pub const SIDEBAR_SECTION_GAP: Pixels = px(4.);
 pub const STORAGE_SEGMENT_MIN_WIDTH: Pixels = px(3.);
 pub const STORAGE_SEGMENT_GAP: Pixels = px(1.);
-pub const STORAGE_TOOLTIP_WIDTH: Pixels = px(232.);
-pub const STORAGE_TOOLTIP_PADDING: Pixels = px(12.);
-pub const STORAGE_TOOLTIP_GAP: Pixels = px(8.);
-pub const STORAGE_TOOLTIP_ROW_GAP: Pixels = px(7.);
-pub const STORAGE_DOT_SIZE: Pixels = px(8.);
+pub const STORAGE_TOOLTIP_WIDTH: Pixels = px(264.);
+pub const STORAGE_TOOLTIP_PADDING: Pixels = px(14.);
+pub const STORAGE_DOT_SIZE: Pixels = px(10.);
+pub const STORAGE_DOT_RADIUS: Pixels = px(3.);
+pub const STORAGE_LEGEND_SECTION_GAP: Pixels = px(12.);
+pub const STORAGE_LEGEND_HEADING_GAP: Pixels = px(2.);
+pub const STORAGE_LEGEND_AMOUNT_GAP: Pixels = px(6.);
+pub const STORAGE_LEGEND_BAR_HEIGHT: Pixels = px(8.);
+pub const STORAGE_LEGEND_ROW_HEIGHT: Pixels = px(26.);
+pub const STORAGE_LEGEND_ROW_GAP: Pixels = px(10.);
 pub const ACCOUNT_BUTTON_PADDING: Pixels = px(4.);
 pub const ACCOUNT_BUTTON_GAP: Pixels = px(9.);
 
@@ -135,11 +140,20 @@ pub const BREADCRUMB_PADDING_X: Pixels = px(6.);
 /// Widest a folder name in the breadcrumb gets before it is cut short.
 pub const BREADCRUMB_CRUMB_MAX_WIDTH: Pixels = px(160.);
 /// Narrowest the location gets; the search box gives up width before it does.
-pub const BREADCRUMB_MIN_WIDTH: Pixels = px(200.);
+pub const BREADCRUMB_MIN_WIDTH: Pixels = px(160.);
+/// Most the location claims from the search box to show the whole title.
+pub const BREADCRUMB_TITLE_MAX_WIDTH: Pixels = px(220.);
 /// Widest a folder name gets in the menu of folded folders.
 pub const BREADCRUMB_MENU_MAX_WIDTH: Pixels = px(320.);
 pub const SEARCH_WIDTH: Pixels = px(260.);
 pub const SEARCH_MIN_WIDTH: Pixels = px(160.);
+
+// Notice above a non-empty trash
+pub const TRASH_NOTICE_GAP: Pixels = px(10.);
+pub const TRASH_NOTICE_MARGIN_TOP: Pixels = px(8.);
+pub const TRASH_NOTICE_MARGIN_BOTTOM: Pixels = px(4.);
+pub const TRASH_NOTICE_PADDING_X: Pixels = px(14.);
+pub const TRASH_NOTICE_PADDING_Y: Pixels = px(6.);
 pub const SEARCH_HEIGHT: Pixels = px(32.);
 pub const SEARCH_GAP: Pixels = px(8.);
 pub const SEARCH_PADDING_LEFT: Pixels = px(10.);

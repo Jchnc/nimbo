@@ -41,7 +41,7 @@ use crate::geometry::Arrangement;
 use crate::list_nav::Step;
 use crate::state::{Popover, ShellState};
 use crate::theme::{Colors, EnvExt};
-use crate::ui::components::{Checkbox, Icon};
+use crate::ui::components::{Button, Checkbox, Icon};
 use crate::ui::metrics;
 
 /// The columns of the table that can be sorted, left to right.
@@ -499,6 +499,7 @@ impl Render for FileTable {
                 .flex_1()
                 .min_h_0()
                 .px(metrics::TABLE_PADDING_X)
+                .children(self.trash_notice(cx))
                 .child(header)
                 .child(body),
         )
@@ -511,6 +512,55 @@ impl Render for FileTable {
         )
         .children(toast)
         .children(context_menu(&self.shell, &self.drive, cx))
+    }
+}
+
+impl FileTable {
+    /// Above a non-empty trash: how long items stay there, and "Empty trash".
+    fn trash_notice(&self, cx: &gpui_kit::App) -> Option<impl IntoElement + use<>> {
+        let drive = self.drive.read(cx);
+        if *drive.view() != View::Trash || drive.total() == 0 {
+            return None;
+        }
+        let env = cx.env();
+        let colors = env.colors();
+        let drive = self.drive.clone();
+        Some(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(metrics::TRASH_NOTICE_GAP)
+                .mt(metrics::TRASH_NOTICE_MARGIN_TOP)
+                .mb(metrics::TRASH_NOTICE_MARGIN_BOTTOM)
+                .py(metrics::TRASH_NOTICE_PADDING_Y)
+                .pl(metrics::TRASH_NOTICE_PADDING_X)
+                .pr(metrics::TRASH_NOTICE_PADDING_Y)
+                .rounded(metrics::RADIUS_CONTROL)
+                .bg(colors.muted)
+                .text_size(metrics::FONT_SIZE_SMALL)
+                .text_color(colors.text2)
+                .child(
+                    Icon::new(IconName::CircleAlert)
+                        .size(metrics::ICON_SIZE_SMALL)
+                        .stroke(metrics::ICON_STROKE)
+                        .color(colors.text3),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(env.t("table.trash_notice")),
+                )
+                .child(
+                    Button::outline("empty-trash", env.t("table.empty_trash"))
+                        .icon(IconName::Trash, metrics::ICON_STROKE)
+                        .on_click(move |_, _, cx| {
+                            drive.update(cx, |drive, cx| drive.request_empty_trash(cx))
+                        }),
+                ),
+        )
     }
 }
 

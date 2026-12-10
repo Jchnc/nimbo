@@ -5,7 +5,7 @@ use gpui_kit::{
     px, relative,
 };
 use nimbo_config::ViewMode;
-use nimbo_core::{FileFilter, View};
+use nimbo_core::FileFilter;
 use nimbo_platform::shortcut_label;
 
 use super::close_on_outside_press;
@@ -17,7 +17,7 @@ use crate::state::{Popover, ShellState};
 use crate::theme::{Env, EnvExt, save_view_mode};
 use crate::transfers_model::TransfersModel;
 use crate::ui::components::{
-    Button, CountBadge, FilterDot, Icon, IconButton, Kbd, Menu, MenuItem, Segmented,
+    CountBadge, FilterDot, Icon, IconButton, Kbd, Menu, MenuItem, Segmented,
 };
 use crate::ui::metrics;
 
@@ -87,6 +87,7 @@ impl Header {
         let (can_back, can_forward) = (drive.can_go_back(), drive.can_go_forward());
         div()
             .flex()
+            .flex_none()
             .gap(metrics::HEADER_GAP)
             .child(
                 IconButton::new("history-back", IconName::ChevronLeft)
@@ -143,6 +144,18 @@ impl Header {
             title: measure(&title, metrics::FONT_SIZE_TITLE, FontWeight::SEMIBOLD) + padding,
         };
         let fit = widths.fit(self.location_width.map_or(f32::INFINITY, f32::from));
+        // Room for the title (and "…" before it) is claimed from the search box
+        // before the title is cut short.
+        let title_room = widths.title
+            + if widths.crumbs.is_empty() {
+                0.
+            } else {
+                widths.fold + widths.separator
+            };
+        let min_width = px(title_room).clamp(
+            metrics::BREADCRUMB_MIN_WIDTH,
+            metrics::BREADCRUMB_TITLE_MAX_WIDTH,
+        );
         let tail = trail.split_off(trail.len() - fit.tail);
         let folded = trail.split_off(usize::from(fit.root));
         let shown_root = trail;
@@ -202,7 +215,7 @@ impl Header {
             .items_center()
             .gap(metrics::BREADCRUMB_GAP)
             .ml(metrics::BREADCRUMB_MARGIN_LEFT)
-            .min_w(metrics::BREADCRUMB_MIN_WIDTH)
+            .min_w(min_width)
             .overflow_hidden()
             .child(
                 canvas(
@@ -354,22 +367,6 @@ impl Header {
                     .child(menu),
             ))
         })
-    }
-
-    /// "Empty trash", shown while the trash view has something in it.
-    fn empty_trash_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        let drive = self.drive.read(cx);
-        if *drive.view() != View::Trash || drive.total() == 0 {
-            return None;
-        }
-        let drive = self.drive.clone();
-        Some(
-            Button::outline("empty-trash", cx.env().t("header.empty_trash"))
-                .icon(IconName::Trash, metrics::ICON_STROKE)
-                .on_click(move |_, _, cx| {
-                    drive.update(cx, |drive, cx| drive.request_empty_trash(cx))
-                }),
-        )
     }
 
     /// Table, compact table and grid, remembered in the user's settings.
@@ -537,11 +534,20 @@ impl Render for Header {
                     .left_0()
                     .right_0(),
             )
-            .child(self.history_buttons(cx))
-            .child(self.location(window, cx))
-            .children(self.empty_trash_button(cx))
-            .child(self.search_box(cx.env()))
-            .child(self.controls(cx))
+            // The toolbar takes what the window controls leave, so a narrow
+            // window squeezes the toolbar and never pushes the controls away.
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .gap(metrics::HEADER_GAP)
+                    .child(self.history_buttons(cx))
+                    .child(self.location(window, cx))
+                    .child(self.search_box(cx.env()))
+                    .child(self.controls(cx)),
+            )
             .child(WindowControls);
         if !has_window_controls {
             header = header.pr(metrics::PANEL_MARGIN_RIGHT);

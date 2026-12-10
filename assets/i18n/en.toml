@@ -46,7 +46,6 @@ transfers = "Transfers"
 view_table = "Table view"
 view_compact = "Compact table"
 view_grid = "Grid view"
-empty_trash = "Empty trash"
 
 [window]
 minimize = "Minimize"
@@ -60,6 +59,8 @@ name = "Name"
 modified = "Modified"
 type = "Type"
 size = "Size"
+trash_notice = "Items are deleted forever after 30 days."
+empty_trash = "Empty trash"
 
 [types]
 folder = "Folder"
@@ -326,3 +327,5 @@ documents = "Documents"
 archives = "Archives"
 other = "Other"
 free = "Free"
+of_total = "of {total}"
+percent_used = "{value}% used"

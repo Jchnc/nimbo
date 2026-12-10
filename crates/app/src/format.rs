@@ -129,6 +129,19 @@ pub fn storage_usage(i18n: &I18n, storage: Storage) -> String {
     }
 }
 
+/// The share of the quota in use, "8 % usado", or `None` without a limit. A
+/// sliver of usage reads "<1 % usado" rather than "0 %".
+pub fn storage_percent(i18n: &I18n, storage: Storage) -> Option<String> {
+    let total = storage.total.filter(|total| *total > 0)?;
+    let percent = storage.used as f64 * 100.0 / total as f64;
+    let value = if storage.used > 0 && percent < 1.0 {
+        "<1".to_owned()
+    } else {
+        i18n.format_decimal(percent.round(), 0)
+    };
+    Some(i18n.t_with("storage.percent_used", &[("value", &value)]))
+}
+
 /// A size for the storage summary, with as many decimals as read naturally:
 /// two below 10 GB or TB ("1,25 TB"), one above ("165,9 GB"), none for
 /// megabytes and smaller. Trailing zeros are dropped ("2 TB").
@@ -196,6 +209,27 @@ mod tests {
         };
         assert_eq!(storage_usage(&es(), storage), "165,9 GB de 2 TB usados");
         assert_eq!(storage_usage(&en(), storage), "165.9 GB of 2 TB used");
+    }
+
+    #[test]
+    fn percent_of_the_quota_rounds_and_keeps_slivers_visible() {
+        let quota = |used| Storage {
+            used,
+            total: Some(TIB * 2),
+        };
+        assert_eq!(
+            storage_percent(&es(), quota(GIB * 16589 / 100)).as_deref(),
+            Some("8 % usado")
+        );
+        assert_eq!(
+            storage_percent(&en(), quota(MB)).as_deref(),
+            Some("<1% used")
+        );
+        let unlimited = Storage {
+            used: GIB,
+            total: None,
+        };
+        assert_eq!(storage_percent(&es(), unlimited), None);
     }
 
     #[test]

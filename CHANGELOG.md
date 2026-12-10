@@ -21,9 +21,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Deep paths no longer overflow the header: the breadcrumb measures its room and folds the folders farthest from the open one behind a "…" menu, and names too long for it are cut short. The search box narrows before the path does.
 - Size and Modified keep a minimum width in narrow windows; Name and Type give up room instead.
 - A divider separates the sidebar tree from the storage and account footer.
+- The window controls stay in place in narrow windows: the toolbar gives up room instead, and the search box narrows before the title is cut short.
+- The selected sidebar item is no longer clipped at the edges of the scrolling area.
 
 ### Changed
 
+- "Empty trash" moves from the header to a notice above a non-empty trash that also says how long items stay there.
+- The storage card shows the amount used out of the quota with its percentage, the bar, the categories from largest to smallest and the free space apart.
 - File-type icons replace the extension tags: a tinted page with a Lucide glyph per type (PDF, spreadsheet, presentation, code, executable, font, design, 3D, archive, media and more), a users glyph on shared folders and an arrow badge on shortcuts. Themes gain `pdf`, `sheet`, `slides`, `code`, `exec`, `font` and `design` file-type colors.
 
 ## [0.0.1] - 2026-12-10
