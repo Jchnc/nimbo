@@ -59,6 +59,11 @@ impl Header {
                 .search
                 .update(cx, |search, cx| search.set_value("", window, cx)),
             DriveEvent::Revealed(_) => {}
+            DriveEvent::SearchSet => {
+                let text = this.drive.read(cx).search_text().to_owned();
+                this.search
+                    .update(cx, |search, cx| search.set_value(text, window, cx));
+            }
         })
         .detach();
         cx.subscribe(

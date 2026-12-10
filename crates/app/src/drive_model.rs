@@ -51,6 +51,8 @@ pub enum DriveEvent {
     /// The entry at this index of the listing was selected on arrival (a link
     /// to a file) and should be scrolled into view.
     Revealed(usize),
+    /// The model set the search text itself (from the command palette).
+    SearchSet,
 }
 
 /// Drive's answer to a search inside file contents.
@@ -575,6 +577,19 @@ impl DriveModel {
         self.search = text;
         self.everywhere = None;
         self.reload(cx);
+    }
+
+    /// The text of the search box.
+    pub fn search_text(&self) -> &str {
+        &self.search
+    }
+
+    /// Searches the whole drive for `query` as if it had been typed in the
+    /// search box and submitted.
+    pub fn search_for(&mut self, query: String, cx: &mut Context<Self>) {
+        self.search = query;
+        cx.emit(DriveEvent::SearchSet);
+        self.search_everywhere(cx);
     }
 
     /// Searches the whole drive for the typed text (Enter).

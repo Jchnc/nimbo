@@ -523,3 +523,19 @@ pub const CHIPS_BAR_MARGIN_BOTTOM: Pixels = px(4.);
 /// Each of the two columns of the filter menu.
 pub const FILTER_MENU_COLUMN_WIDTH: Pixels = px(232.);
 pub const FILTER_MENU_COLUMN_GAP: Pixels = px(6.);
+
+// Command palette
+pub const PALETTE_WIDTH: Pixels = px(580.);
+/// Gap between the window's top edge and the palette.
+pub const PALETTE_TOP_OFFSET: Pixels = px(84.);
+pub const PALETTE_INPUT_HEIGHT: Pixels = px(46.);
+pub const PALETTE_INPUT_PADDING_X: Pixels = px(14.);
+pub const PALETTE_INPUT_GAP: Pixels = px(10.);
+pub const PALETTE_LIST_MAX_HEIGHT: Pixels = px(380.);
+pub const PALETTE_LIST_PADDING: Pixels = px(6.);
+pub const PALETTE_ROW_HEIGHT: Pixels = px(36.);
+pub const PALETTE_ROW_PADDING_X: Pixels = px(10.);
+pub const PALETTE_ROW_GAP: Pixels = px(10.);
+pub const PALETTE_SECTION_PADDING_TOP: Pixels = px(8.);
+pub const PALETTE_FOOTER_HEIGHT: Pixels = px(30.);
+pub const PALETTE_FOOTER_GAP: Pixels = px(14.);

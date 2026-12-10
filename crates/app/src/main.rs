@@ -18,6 +18,7 @@ mod geometry;
 mod list_nav;
 mod listing;
 mod navigation;
+mod palette;
 mod path_bar;
 mod selection;
 mod services;

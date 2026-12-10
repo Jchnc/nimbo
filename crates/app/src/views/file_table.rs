@@ -113,6 +113,7 @@ impl FileTable {
                 this.scroll.scroll_to_item(row, ScrollStrategy::Center);
                 cx.notify();
             }
+            DriveEvent::SearchSet => {}
         })
         .detach();
         let scroll = UniformListScrollHandle::new();

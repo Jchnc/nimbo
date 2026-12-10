@@ -89,6 +89,8 @@ pub enum Dialog {
     },
     /// Confirms emptying the whole trash.
     ConfirmEmptyTrash,
+    /// Searches folders and commands from the keyboard.
+    CommandPalette,
 }
 
 #[derive(Debug)]
