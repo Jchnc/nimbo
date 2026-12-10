@@ -48,8 +48,17 @@ impl DriveModel {
         }))
     }
 
+    /// Re-reads the quota the engine last published.
+    fn refresh_quota_from_engine(&mut self) {
+        if let Some(quota) = self.account.as_ref().and_then(|account| account.quota()) {
+            self.quota = Some(storage_from(&quota));
+        }
+    }
+
     fn sync_event(&mut self, event: Option<SyncEvent>, cx: &mut Context<Self>) {
         let Some(event) = event else {
+            // A quota update may have been among the missed events.
+            self.refresh_quota_from_engine();
             self.reload(cx);
             return;
         };
