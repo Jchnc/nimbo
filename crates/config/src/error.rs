@@ -17,6 +17,14 @@ pub enum Error {
         source: toml::de::Error,
     },
 
+    /// A value could not be written as TOML.
+    #[error("failed to serialize {what}: {source}")]
+    Serialize {
+        what: String,
+        #[source]
+        source: toml::ser::Error,
+    },
+
     /// A value is well-formed but not acceptable.
     #[error("invalid `{key}`: {reason}")]
     Invalid { key: String, reason: String },

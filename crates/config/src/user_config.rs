@@ -64,7 +64,7 @@ fn set_string(table: &mut Table, key: &str, value: &str) {
     table.insert(key, Item::Value(new));
 }
 
-fn write_atomic(path: &Path, contents: &str) -> Result<()> {
+pub(crate) fn write_atomic(path: &Path, contents: &str) -> Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent).map_err(|err| Error::io(parent, err))?;
     }
