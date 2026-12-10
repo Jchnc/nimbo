@@ -7,6 +7,26 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
+Stage 1: window and authentication.
+
+### Added
+
+- GPUI window with a custom title bar on Windows and Linux and native window controls on
+  macOS, including drag regions and maximize on double click.
+- Sidebar, header and content panel following the approved design in the Oscuro, Medianoche
+  and Claro themes.
+- Appearance popover with three themes and seven accents, applied instantly and saved to
+  `config.toml`.
+- Google sign-in with OAuth 2.0 PKCE and a loopback redirect; refresh tokens stored in the OS
+  keychain.
+- Multiple accounts: add, switch and sign out from the account menu; sessions persist across
+  restarts; session-expired dialog.
+- Account avatars loaded from Google.
+- Drive v3 client with retries and backoff, per-account SQLite cache with incremental sync, and
+  the transfer engine, as groundwork for the next stages.
+
 ## [0.0.1] - 2026-12-10
 
 Stage 0: foundations.
@@ -28,5 +48,6 @@ Stage 0: foundations.
 - Documentation: README, CONTRIBUTING, architecture notes and Google Cloud setup guide.
 - MIT license.
 
-[Unreleased]: https://github.com/Jchnc/nimbo/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/Jchnc/nimbo/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Jchnc/nimbo/compare/v0.0.1...v0.1.0
 [0.0.1]: https://github.com/Jchnc/nimbo/releases/tag/v0.0.1
