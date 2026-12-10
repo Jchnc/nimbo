@@ -40,6 +40,34 @@ fg = "#80cbd5"
 bg = "#1e293f"
 fg = "#95b2ec"
 
+[file_types.pdf]
+bg = "#3c2120"
+fg = "#e8918e"
+
+[file_types.sheet]
+bg = "#203c2c"
+fg = "#8ee8b3"
+
+[file_types.slides]
+bg = "#3c2b20"
+fg = "#e8b28e"
+
+[file_types.code]
+bg = "#323c20"
+fg = "#c7e88e"
+
+[file_types.exec]
+bg = "#2a2e32"
+fg = "#aebac7"
+
+[file_types.font]
+bg = "#322e2a"
+fg = "#c7baae"
+
+[file_types.design]
+bg = "#38203c"
+fg = "#dc8ee8"
+
 [window]
 close_hover_bg = "#c42b1c"
 close_hover_fg = "#fbfbfc"
