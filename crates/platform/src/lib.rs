@@ -1,6 +1,7 @@
 //! Operating system specifics: standard paths, window chrome, shortcut labels
 //! and opening URLs. Platform conditionals are confined to this crate.
 
+pub mod biometric;
 mod dirs;
 mod error;
 mod native_drag;
