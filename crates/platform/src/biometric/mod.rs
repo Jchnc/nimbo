@@ -43,11 +43,15 @@
 //! differ too much between desktops), so [`availability`] reports
 //! [`UnavailableReason::UnsupportedPlatform`] there; the password path covers it.
 
-#[allow(dead_code)] // Used by the platform backends added next.
 mod blob;
-#[allow(dead_code)] // Used by the platform backends added next.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))] // Only the Windows backend wraps secrets.
 mod wrap;
 
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod backend;
+
+#[cfg(not(windows))]
 #[path = "unsupported.rs"]
 mod backend;
 
