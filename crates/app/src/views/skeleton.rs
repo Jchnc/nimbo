@@ -36,9 +36,8 @@ pub fn skeleton(env: &Env) -> impl IntoElement {
                         .child(
                             div()
                                 .flex_none()
-                                .w(metrics::SKELETON_TAG_BAR_WIDTH)
-                                .h(metrics::TAG_HEIGHT)
-                                .rounded(metrics::TAG_RADIUS)
+                                .size(metrics::FILE_ICON_ROW.size)
+                                .rounded(metrics::SKELETON_ICON_RADIUS)
                                 .bg(colors.muted),
                         )
                         .child(div().flex_1().child(bar(name_width))),

@@ -3,18 +3,19 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Entity, FontWeight, IntoElement, Window, deferred, div, relative,
 };
+use nimbo_config::ViewMode;
 use nimbo_core::{FileFilter, View};
 use nimbo_platform::shortcut_label;
 
 use super::close_on_outside_press;
-use super::menus::{FilterMenu, SortMenu};
+use super::menus::FilterMenu;
 use super::window_controls::{WindowControls, drag_region};
 use crate::assets::IconName;
 use crate::drive_model::{Crumb, DriveEvent, DriveModel, Label};
 use crate::state::{Popover, ShellState};
-use crate::theme::{Env, EnvExt};
+use crate::theme::{Env, EnvExt, save_view_mode};
 use crate::transfers_model::TransfersModel;
-use crate::ui::components::{Button, CountBadge, FilterDot, Icon, IconButton, Kbd};
+use crate::ui::components::{Button, CountBadge, FilterDot, Icon, IconButton, Kbd, Segmented};
 use crate::ui::metrics;
 
 const FOCUS_SEARCH_ACTION: &str = "focus_search";
@@ -249,19 +250,37 @@ impl Header {
         )
     }
 
+    /// Table, compact table and grid, remembered in the user's settings.
+    fn view_switcher(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let env = cx.env();
+        let current = self.shell.read(cx).view_mode();
+        let modes = [
+            (ViewMode::Table, IconName::List, "header.view_table"),
+            (
+                ViewMode::Compact,
+                IconName::AlignJustify,
+                "header.view_compact",
+            ),
+            (ViewMode::Grid, IconName::LayoutGrid, "header.view_grid"),
+        ];
+        modes.into_iter().fold(
+            Segmented::new("view-mode"),
+            |switcher, (mode, icon, key)| {
+                let shell = self.shell.clone();
+                switcher.icon_segment(icon, env.t(key), current == mode, move |_, _, cx| {
+                    shell.update(cx, |shell, cx| shell.set_view_mode(mode, cx));
+                    save_view_mode(mode, cx);
+                })
+            },
+        )
+    }
+
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let filtered = self.drive.read(cx).filter() != FileFilter::All;
         let state = self.shell.read(cx);
         let details_open = state.details_open();
         let pending = TransfersModel::global(cx).read(cx).pending();
         let open = state.popover();
-        let sort = self.popover_button(
-            Popover::Sort,
-            open == Some(Popover::Sort),
-            IconName::ListFilter,
-            None,
-            SortMenu::new(self.drive.clone()),
-        );
         let filter = self.popover_button(
             Popover::Filter,
             open == Some(Popover::Filter),
@@ -274,7 +293,7 @@ impl Header {
             .flex_none()
             .items_center()
             .gap(metrics::HEADER_GAP)
-            .child(sort)
+            .child(self.view_switcher(cx))
             .child(filter)
             .child(
                 IconButton::new("details", IconName::PanelRight)

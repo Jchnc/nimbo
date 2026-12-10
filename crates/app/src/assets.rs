@@ -43,6 +43,11 @@ macro_rules! icons {
 }
 
 icons! {
+    AlignJustify => "align-justify",
+    ArrowDown => "arrow-down",
+    ArrowUp => "arrow-up",
+    LayoutGrid => "layout-grid",
+    List => "list",
     ArrowRight => "arrow-right",
     ArrowUpDown => "arrow-up-down",
     Check => "check",
@@ -62,7 +67,6 @@ icons! {
     Funnel => "funnel",
     HardDrive => "hard-drive",
     Link => "link",
-    ListFilter => "list-filter",
     LogOut => "log-out",
     Palette => "palette",
     PanelRight => "panel-right",
@@ -81,7 +85,23 @@ icons! {
     WindowMaximize => "window-maximize",
     WindowMinimize => "window-minimize",
     WindowRestore => "window-restore",
+    ALargeSmall => "a-large-small",
+    Archive => "archive",
+    ArrowUpRight => "arrow-up-right",
+    BookOpen => "book-open",
+    Box => "box",
+    CodeXml => "code-xml",
+    Cpu => "cpu",
+    Grid3x3 => "grid-3x3",
+    Image => "image",
+    Music => "music",
+    PenTool => "pen-tool",
+    Presentation => "presentation",
+    TextAlignStart => "text-align-start",
+    Type => "type",
     X => "x",
+    Globe => "globe",
+    Lock => "lock",
 }
 
 /// How an icon file is rendered. Encoded into the asset path so [`Assets`]

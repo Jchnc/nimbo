@@ -60,6 +60,7 @@ impl DriveModel {
             // A quota update may have been among the missed events.
             self.refresh_quota_from_engine();
             self.reload(cx);
+            self.refresh_breakdown(cx);
             return;
         };
         match event {
@@ -76,13 +77,18 @@ impl DriveModel {
                 if due && !self.is_remote_view() {
                     self.last_progress_reload = Some(Instant::now());
                     self.reload(cx);
+                    self.refresh_breakdown(cx);
                 }
             }
             SyncEvent::InitialSyncDone => {
                 self.initial_sync_done = true;
                 self.reload(cx);
+                self.refresh_breakdown(cx);
             }
-            SyncEvent::ChangesApplied => self.reload(cx),
+            SyncEvent::ChangesApplied => {
+                self.reload(cx);
+                self.refresh_breakdown(cx);
+            }
             SyncEvent::QuotaUpdated(quota) => {
                 self.quota = Some(storage_from(&quota));
                 cx.notify();

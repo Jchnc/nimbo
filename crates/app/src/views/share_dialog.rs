@@ -1,6 +1,7 @@
-//! "Share": link access for anyone, invitations by email and a link to copy.
-//! Only basic permissions are offered; everything goes through the drive
-//! model, which owns the API calls.
+//! "Share": who has access, general (link) access, invitations by email and
+//! the link to copy. The dialog reads the current permissions when it opens
+//! and again whenever a change finishes; everything else goes through the
+//! drive model, which owns the API calls.
 
 use gpui_kit::AppContext as _;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -8,13 +9,14 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyView, Context, Entity, FontWeight, IntoElement, Window, div};
 use nimbo_core::FileId;
 use nimbo_drive_api::Role;
+use nimbo_drive_api::model::Permission;
 
 use super::dialog::{DialogHost, actions, caption, panel};
 use crate::assets::IconName;
-use crate::drive_model::DriveModel;
+use crate::drive_model::{DriveModel, LoadError};
 use crate::state::ShellState;
 use crate::theme::EnvExt;
-use crate::ui::components::{Button, Icon, Segmented, TextField};
+use crate::ui::components::{Avatar, Button, Icon, Segmented, TextField};
 use crate::ui::metrics;
 
 /// Roles that can be granted to anyone with the link.
@@ -30,17 +32,85 @@ const INVITE_ROLES: [(Role, &str); 3] = [
     (Role::Writer, "dialog.share.editor"),
 ];
 
+/// Someone who has access, as the list shows them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Person {
+    name: String,
+    email: Option<String>,
+    /// i18n key of the role.
+    role_key: &'static str,
+    is_owner: bool,
+}
+
+/// General access and the people, from the permissions of a file.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct Access {
+    /// Role of anyone with the link; `None` while restricted.
+    anyone: Option<Role>,
+    people: Vec<Person>,
+}
+
+fn role_label_key(role: &str) -> &'static str {
+    match role {
+        "owner" => "dialog.share.owner",
+        "organizer" | "fileOrganizer" => "dialog.share.organizer",
+        "writer" => "dialog.share.editor",
+        "commenter" => "dialog.share.commenter",
+        _ => "dialog.share.viewer",
+    }
+}
+
+/// Splits the permissions of a file into general access and people, owner
+/// first.
+fn access_from(permissions: &[Permission]) -> Access {
+    let anyone = permissions
+        .iter()
+        .find(|permission| permission.is_anyone())
+        .map(|permission| permission.granted_role().unwrap_or(Role::Reader));
+    let mut people: Vec<Person> = permissions
+        .iter()
+        .filter(|permission| !permission.is_anyone())
+        .map(|permission| {
+            let name = permission
+                .display_name
+                .clone()
+                .or_else(|| permission.email_address.clone())
+                .unwrap_or_default();
+            let email = permission
+                .email_address
+                .clone()
+                .filter(|email| *email != name);
+            Person {
+                name,
+                email,
+                role_key: role_label_key(&permission.role),
+                is_owner: permission.role == "owner",
+            }
+        })
+        .collect();
+    people.sort_by_key(|person| !person.is_owner);
+    Access { anyone, people }
+}
+
+/// Where the reading of the permissions stands.
+enum Loaded {
+    Loading,
+    Ready,
+    Failed,
+}
+
 struct ShareDialog {
     id: FileId,
     name: String,
     shell: Entity<ShellState>,
     drive: Entity<DriveModel>,
     email: Entity<InputState>,
-    /// The role given to anyone with the link in this dialog; `None` while
-    /// the file is restricted as far as this dialog knows.
-    anyone: Option<Role>,
+    access: Access,
+    loaded: Loaded,
     invite_role: Role,
     link_copied: bool,
+    /// The last sharing change the dialog has seen finish.
+    revision: u64,
 }
 
 pub fn open(
@@ -51,7 +121,7 @@ pub fn open(
     window: &mut Window,
     cx: &mut Context<DialogHost>,
 ) -> AnyView {
-    cx.new(|cx| {
+    let dialog = cx.new(|cx| {
         let placeholder = cx.env().t("dialog.share.invite_placeholder");
         let email = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         email.update(cx, |email, cx| email.focus(window, cx));
@@ -64,23 +134,69 @@ pub fn open(
             },
         )
         .detach();
+        // A finished change (this dialog's or the model's own) means the
+        // permissions may differ from what is shown.
+        cx.observe(&drive, |this: &mut ShareDialog, drive, cx| {
+            let revision = drive.read(cx).sharing_revision();
+            if revision != this.revision {
+                this.revision = revision;
+                this.reload(cx);
+            }
+        })
+        .detach();
+        let revision = drive.read(cx).sharing_revision();
         ShareDialog {
             id,
             name,
             shell,
             drive,
             email,
-            anyone: None,
+            access: Access::default(),
+            loaded: Loaded::Loading,
             invite_role: Role::Reader,
             link_copied: false,
+            revision,
         }
-    })
-    .into()
+    });
+    dialog.update(cx, |dialog, cx| dialog.reload(cx));
+    dialog.into()
 }
 
 impl ShareDialog {
     fn address(&self, cx: &gpui_kit::App) -> Option<String> {
         valid_email(self.email.read(cx).value().as_ref())
+    }
+
+    /// Reads the permissions of the file again.
+    fn reload(&mut self, cx: &mut Context<Self>) {
+        let id = self.id.clone();
+        let dialog = cx.entity().downgrade();
+        self.drive.update(cx, |drive, cx| {
+            drive.list_permissions(
+                id,
+                move |_, result, cx| {
+                    dialog
+                        .update(cx, |this, cx| this.permissions_read(result, cx))
+                        .ok();
+                },
+                cx,
+            );
+        });
+    }
+
+    fn permissions_read(
+        &mut self,
+        result: Result<Vec<Permission>, LoadError>,
+        cx: &mut Context<Self>,
+    ) {
+        match result {
+            Ok(permissions) => {
+                self.access = access_from(&permissions);
+                self.loaded = Loaded::Ready;
+            }
+            Err(_) => self.loaded = Loaded::Failed,
+        }
+        cx.notify();
     }
 
     fn invite(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -94,74 +210,36 @@ impl ShareDialog {
             .update(cx, |email, cx| email.set_value("", window, cx));
     }
 
-    fn share_anyone(&mut self, role: Role, cx: &mut Context<Self>) {
-        self.anyone = Some(role);
+    /// Switches general access; the dialog shows the new state at once and
+    /// reads the real one when Drive has answered.
+    fn set_link_access(&mut self, role: Option<Role>, cx: &mut Context<Self>) {
+        if self.access.anyone == role {
+            return;
+        }
+        self.access.anyone = role;
         let id = self.id.clone();
-        self.drive
-            .update(cx, |drive, cx| drive.share_anyone(id, role, cx));
+        self.drive.update(cx, |drive, cx| match role {
+            Some(role) => drive.share_anyone(id, role, cx),
+            None => drive.unshare_anyone(id, cx),
+        });
         cx.notify();
     }
 
     fn copy_link(&mut self, cx: &mut Context<Self>) {
         let id = self.id.clone();
-        self.drive.update(cx, |drive, cx| drive.copy_link(id, cx));
+        let key = if self.access.anyone.is_some() {
+            "dialog.share.link_public_copied"
+        } else {
+            "dialog.share.link_copied"
+        };
+        self.drive
+            .update(cx, |drive, cx| drive.copy_link_with_notice(id, key, cx));
         self.link_copied = true;
         cx.notify();
     }
 
     fn close(&self, cx: &mut Context<Self>) {
         self.shell.update(cx, |shell, cx| shell.close_dialog(cx));
-    }
-
-    fn link_access(&self, cx: &Context<Self>) -> impl IntoElement {
-        let env = cx.env();
-        let colors = env.colors();
-        let state = match self.anyone {
-            Some(role) => env.t(role_key(role)),
-            None => env.t("dialog.share.restricted"),
-        };
-        div()
-            .flex()
-            .items_center()
-            .gap(metrics::SHARE_ROW_GAP)
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(metrics::SHARE_ICON_SIZE)
-                    .rounded(metrics::RADIUS_CONTROL)
-                    .bg(colors.accent_soft)
-                    .text_color(colors.accent_text)
-                    .child(Icon::new(IconName::Link).size(metrics::ICON_SIZE_SMALL)),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(env.t("dialog.share.anyone_with_link")),
-                    )
-                    .child(
-                        div()
-                            .text_size(metrics::FONT_SIZE_SMALL)
-                            .text_color(colors.text2)
-                            .child(state),
-                    ),
-            )
-            .child(LINK_ROLES.iter().fold(
-                Segmented::new("share-anyone"),
-                |segmented, &(role, key)| {
-                    segmented.segment(
-                        env.t(key),
-                        self.anyone == Some(role),
-                        cx.listener(move |this, _, _, cx| this.share_anyone(role, cx)),
-                    )
-                },
-            ))
     }
 
     fn invitation(&self, cx: &Context<Self>) -> impl IntoElement {
@@ -198,6 +276,208 @@ impl ShareDialog {
                     ),
             )
     }
+
+    fn person(person: &Person, cx: &Context<Self>) -> impl IntoElement {
+        let env = cx.env();
+        let colors = env.colors();
+        div()
+            .flex()
+            .items_center()
+            .gap(metrics::SHARE_PERSON_GAP)
+            .flex_none()
+            .h(metrics::SHARE_PERSON_HEIGHT)
+            .px(metrics::SHARE_ACCESS_PADDING)
+            .child(Avatar::new(person.name.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(person.name.clone()),
+                    )
+                    .children(person.email.clone().map(|email| {
+                        div()
+                            .truncate()
+                            .text_size(metrics::FONT_SIZE_CAPTION)
+                            .text_color(colors.text2)
+                            .child(email)
+                    })),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .text_size(metrics::FONT_SIZE_SMALL)
+                    .text_color(colors.text2)
+                    .child(env.t(person.role_key)),
+            )
+    }
+
+    fn people(&self, cx: &Context<Self>) -> impl IntoElement {
+        let env = cx.env();
+        let colors = env.colors();
+        let note = |text: String| {
+            div()
+                .px(metrics::SHARE_ACCESS_PADDING)
+                .py(metrics::SHARE_ACCESS_PADDING)
+                .text_size(metrics::FONT_SIZE_SMALL)
+                .text_color(colors.text2)
+                .child(text)
+                .into_any_element()
+        };
+        let body = match self.loaded {
+            Loaded::Loading => note(env.t("dialog.share.people_loading")),
+            Loaded::Failed => note(env.t("dialog.share.people_error")),
+            Loaded::Ready => div()
+                .id("share-people")
+                .flex()
+                .flex_col()
+                .max_h(metrics::SHARE_PEOPLE_MAX_HEIGHT)
+                .overflow_y_scroll()
+                .children(
+                    self.access
+                        .people
+                        .iter()
+                        .map(|person| Self::person(person, cx)),
+                )
+                .into_any_element(),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(metrics::DIALOG_SECTION_GAP)
+            .child(caption(env.t("dialog.share.people"), cx))
+            .child(
+                div()
+                    .border_1()
+                    .border_color(colors.border)
+                    .rounded(metrics::RADIUS_CONTROL)
+                    .overflow_hidden()
+                    .child(body),
+            )
+    }
+
+    fn general_access(&self, cx: &Context<Self>) -> impl IntoElement {
+        let env = cx.env();
+        let colors = env.colors();
+        let (icon, title, hint) = match self.access.anyone {
+            None => (
+                IconName::Lock,
+                "dialog.share.restricted",
+                "dialog.share.restricted_hint",
+            ),
+            Some(Role::Writer) => (
+                IconName::Globe,
+                "dialog.share.anyone_with_link",
+                "dialog.share.anyone_hint_writer",
+            ),
+            Some(Role::Commenter) => (
+                IconName::Globe,
+                "dialog.share.anyone_with_link",
+                "dialog.share.anyone_hint_commenter",
+            ),
+            Some(Role::Reader) => (
+                IconName::Globe,
+                "dialog.share.anyone_with_link",
+                "dialog.share.anyone_hint_reader",
+            ),
+        };
+        let public = self.access.anyone.is_some();
+        let (tint, glyph) = if public {
+            (colors.accent_soft, colors.accent_text)
+        } else {
+            (colors.hover, colors.text2)
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(metrics::DIALOG_SECTION_GAP)
+            .child(caption(env.t("dialog.share.general_access"), cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(metrics::SHARE_ROW_GAP)
+                    .p(metrics::SHARE_ACCESS_PADDING)
+                    .border_1()
+                    .border_color(colors.border)
+                    .rounded(metrics::RADIUS_CONTROL)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(metrics::SHARE_ROW_GAP)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .justify_center()
+                                    .size(metrics::SHARE_ICON_SIZE)
+                                    .rounded(metrics::RADIUS_FULL)
+                                    .bg(tint)
+                                    .text_color(glyph)
+                                    .child(Icon::new(icon).size(metrics::ICON_SIZE_SMALL)),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .truncate()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(env.t(title)),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(metrics::FONT_SIZE_SMALL)
+                                            .text_color(colors.text2)
+                                            .child(env.t(hint)),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                Segmented::new("share-access")
+                                    .segment(
+                                        env.t("dialog.share.restricted"),
+                                        !public,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.set_link_access(None, cx);
+                                        }),
+                                    )
+                                    .segment(
+                                        env.t("dialog.share.anyone_with_link"),
+                                        public,
+                                        cx.listener(|this, _, _, cx| {
+                                            this.set_link_access(Some(Role::Reader), cx);
+                                        }),
+                                    ),
+                            )
+                            .children(public.then(|| {
+                                LINK_ROLES.iter().fold(
+                                    Segmented::new("share-anyone"),
+                                    |segmented, &(role, key)| {
+                                        segmented.segment(
+                                            env.t(key),
+                                            self.access.anyone == Some(role),
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.set_link_access(Some(role), cx);
+                                            }),
+                                        )
+                                    },
+                                )
+                            })),
+                    ),
+            )
+    }
 }
 
 impl Render for ShareDialog {
@@ -210,32 +490,27 @@ impl Render for ShareDialog {
             env.t("dialog.share.copy_link")
         };
         panel(env.t("dialog.share.title"))
+            .w(metrics::SHARE_WIDTH)
+            .gap(metrics::SHARE_SECTION_GAP)
             .child(
                 div()
-                    .mt(-metrics::DIALOG_SECTION_GAP)
+                    .mt(-metrics::SHARE_SECTION_GAP + metrics::DIALOG_SECTION_GAP)
                     .overflow_hidden()
                     .text_ellipsis()
                     .whitespace_nowrap()
                     .text_color(colors.text2)
                     .child(self.name.clone()),
             )
-            .child(self.link_access(cx))
             .child(self.invitation(cx))
+            .child(self.people(cx))
+            .child(self.general_access(cx))
             .child(actions([
-                Button::outline("share-copy-link", copy_label)
+                Button::outline("share-done", env.t("dialog.share.done"))
+                    .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
+                Button::primary("share-copy-link", copy_label)
                     .icon(IconName::Link, metrics::ICON_STROKE)
                     .on_click(cx.listener(|this, _, _, cx| this.copy_link(cx))),
-                Button::primary("share-done", env.t("dialog.share.done"))
-                    .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
             ]))
-    }
-}
-
-fn role_key(role: Role) -> &'static str {
-    match role {
-        Role::Reader => "dialog.share.viewer",
-        Role::Commenter => "dialog.share.commenter",
-        Role::Writer => "dialog.share.editor",
     }
 }
 
@@ -256,6 +531,38 @@ pub fn valid_email(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn permission(id: &str, kind: &str, role: &str, name: Option<&str>) -> Permission {
+        Permission {
+            id: id.to_owned(),
+            kind: kind.to_owned(),
+            role: role.to_owned(),
+            email_address: Some(format!("{id}@example.com")),
+            display_name: name.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn splits_permissions_into_link_access_and_people_owner_first() {
+        let access = access_from(&[
+            permission("bob", "user", "writer", Some("Bob")),
+            permission("link", "anyone", "reader", None),
+            permission("me", "user", "owner", Some("Me")),
+        ]);
+        assert_eq!(access.anyone, Some(Role::Reader));
+        let names: Vec<_> = access.people.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Me", "Bob"]);
+        assert_eq!(access.people[1].role_key, "dialog.share.editor");
+        assert_eq!(access.people[1].email.as_deref(), Some("bob@example.com"));
+    }
+
+    #[test]
+    fn a_file_without_link_permission_is_restricted() {
+        let access = access_from(&[permission("me", "user", "owner", None)]);
+        assert_eq!(access.anyone, None);
+        assert_eq!(access.people[0].name, "me@example.com");
+        assert_eq!(access.people[0].email, None);
+    }
 
     #[test]
     fn accepts_ordinary_addresses() {

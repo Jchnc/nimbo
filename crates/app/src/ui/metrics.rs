@@ -49,14 +49,11 @@ pub const ICON_STROKE_UPLOAD: f32 = 2.1;
 pub const ICON_STROKE_LOGO: f32 = 2.4;
 pub const ICON_STROKE_CHECK: f32 = 2.2;
 pub const ICON_STROKE_EMPTY: f32 = 1.7;
-pub const ICON_STROKE_DETAILS_FOLDER: f32 = 1.1;
 pub const ICON_SIZE: Pixels = px(16.);
 pub const ICON_SIZE_SMALL: Pixels = px(15.);
 pub const ICON_SIZE_CHECK: Pixels = px(13.);
 pub const ICON_SIZE_WINDOW: Pixels = px(10.);
 pub const ICON_SIZE_EMPTY: Pixels = px(24.);
-/// The 24-unit folder glyph scaled like the mockup's 60x50 preview.
-pub const ICON_SIZE_DETAILS_FOLDER: Pixels = px(54.5);
 
 // Sidebar
 pub const SIDEBAR_PADDING_X: Pixels = px(10.);
@@ -76,24 +73,56 @@ pub const NAV_ITEM_HEIGHT: Pixels = px(32.);
 pub const NAV_ITEM_PADDING_X: Pixels = px(10.);
 pub const NAV_ITEM_GAP: Pixels = px(9.);
 pub const NAV_LIST_GAP: Pixels = px(2.);
-pub const NAV_INDENT_FIRST: Pixels = px(30.);
-pub const NAV_INDENT_STEP: Pixels = px(20.);
 pub const SECTION_TITLE_PADDING_TOP: Pixels = px(18.);
 pub const SECTION_TITLE_PADDING_X: Pixels = px(10.);
 pub const SECTION_TITLE_PADDING_BOTTOM: Pixels = px(6.);
 pub const FOOTER_GAP: Pixels = px(10.);
 pub const STORAGE_PADDING_X: Pixels = px(10.);
 pub const STORAGE_GAP: Pixels = px(6.);
-pub const STORAGE_BAR_HEIGHT: Pixels = px(4.);
+pub const STORAGE_PADDING_Y: Pixels = px(4.);
+pub const STORAGE_BAR_HEIGHT: Pixels = px(6.);
 pub const ACCOUNT_ROW_GAP: Pixels = px(10.);
 pub const ACCOUNT_ROW_PADDING_TOP: Pixels = px(8.);
-pub const ACCOUNT_ROW_PADDING_X: Pixels = px(6.);
 pub const AVATAR_SIZE: Pixels = px(30.);
-pub const AVATAR_SIZE_SMALL: Pixels = px(20.);
 pub const AVATAR_FONT_SIZE: Pixels = px(12.);
-pub const AVATAR_FONT_SIZE_SMALL: Pixels = px(9.);
 /// Gap between the footer row and a popover opening upward from it.
 pub const POPOVER_GAP: Pixels = px(7.);
+
+// Sidebar tree and storage
+/// Left padding of a folder row at the first level.
+pub const SIDEBAR_TREE_PADDING_LEFT: Pixels = px(4.);
+/// Extra left padding per level of folders.
+pub const SIDEBAR_TREE_INDENT: Pixels = px(14.);
+/// The chevron's hit box (and the empty space where a folder has none).
+pub const SIDEBAR_CHEVRON_SIZE: Pixels = px(20.);
+pub const SIDEBAR_CHEVRON_ICON_SIZE: Pixels = px(12.);
+pub const SIDEBAR_CHEVRON_GAP: Pixels = px(3.);
+pub const SIDEBAR_CHEVRON_RADIUS: Pixels = px(5.);
+pub const SIDEBAR_SECTION_GAP: Pixels = px(4.);
+pub const STORAGE_SEGMENT_MIN_WIDTH: Pixels = px(3.);
+pub const STORAGE_SEGMENT_GAP: Pixels = px(1.);
+pub const STORAGE_TOOLTIP_WIDTH: Pixels = px(232.);
+pub const STORAGE_TOOLTIP_PADDING: Pixels = px(12.);
+pub const STORAGE_TOOLTIP_GAP: Pixels = px(8.);
+pub const STORAGE_TOOLTIP_ROW_GAP: Pixels = px(7.);
+pub const STORAGE_DOT_SIZE: Pixels = px(8.);
+pub const ACCOUNT_BUTTON_PADDING: Pixels = px(4.);
+pub const ACCOUNT_BUTTON_GAP: Pixels = px(9.);
+
+// Account menu
+pub const ACCOUNT_MENU_ITEM_HEIGHT: Pixels = px(50.);
+pub const ACCOUNT_MENU_WIDTH: Pixels = px(264.);
+pub const ACCOUNT_ACTION_HEIGHT: Pixels = px(38.);
+pub const AVATAR_SIZE_MENU: Pixels = px(30.);
+pub const AVATAR_FONT_SIZE_MENU: Pixels = px(12.);
+
+// Share dialog
+pub const SHARE_WIDTH: Pixels = px(460.);
+pub const SHARE_SECTION_GAP: Pixels = px(14.);
+pub const SHARE_PEOPLE_MAX_HEIGHT: Pixels = px(148.);
+pub const SHARE_PERSON_HEIGHT: Pixels = px(40.);
+pub const SHARE_PERSON_GAP: Pixels = px(10.);
+pub const SHARE_ACCESS_PADDING: Pixels = px(12.);
 
 // Header
 pub const HEADER_GAP: Pixels = px(6.);
@@ -134,7 +163,6 @@ pub const MENU_TITLE_PADDING_TOP: Pixels = px(6.);
 pub const MENU_TITLE_PADDING_X: Pixels = px(10.);
 pub const MENU_TITLE_PADDING_BOTTOM: Pixels = px(4.);
 pub const MENU_SEPARATOR_MARGIN_Y: Pixels = px(4.);
-pub const ACCOUNT_ITEM_HEIGHT: Pixels = px(40.);
 
 // Appearance popover
 pub const APPEARANCE_WIDTH: Pixels = px(292.);
@@ -272,21 +300,12 @@ pub const TABLE_ROW_HEIGHT: Pixels = px(40.);
 pub const TABLE_PADDING_BOTTOM: Pixels = px(96.);
 pub const ROW_NAME_GAP: Pixels = px(12.);
 pub const ICON_SIZE_CHECKBOX: Pixels = px(11.);
-pub const FOLDER_GLYPH_WIDTH: Pixels = px(28.);
 pub const FOLDER_GLYPH_HEIGHT: Pixels = px(20.);
 pub const ICON_STROKE_ROW_FOLDER: f32 = 1.6;
-pub const TAG_WIDTH: Pixels = px(28.);
-pub const TAG_HEIGHT: Pixels = px(20.);
-pub const TAG_RADIUS: Pixels = px(5.);
-pub const TAG_FONT_SIZE: Pixels = px(8.5);
-pub const TAG_LARGE_WIDTH: Pixels = px(66.);
-pub const TAG_LARGE_HEIGHT: Pixels = px(46.);
-pub const TAG_LARGE_RADIUS: Pixels = px(9.);
-pub const TAG_LARGE_FONT_SIZE: Pixels = px(14.);
 pub const NO_RESULTS_PADDING_Y: Pixels = px(56.);
 /// Rows of the loading skeleton.
 pub const SKELETON_ROWS: usize = 8;
-pub const SKELETON_TAG_BAR_WIDTH: Pixels = px(28.);
+pub const SKELETON_ICON_RADIUS: Pixels = px(6.);
 pub const SKELETON_BAR_HEIGHT: Pixels = px(10.);
 pub const SKELETON_BAR_RADIUS: Pixels = px(5.);
 /// Widths of the skeleton's name bar, as a share of the column, cycled by row.
@@ -306,7 +325,6 @@ pub const TOAST_GAP: Pixels = px(10.);
 pub const TOAST_RADIUS: Pixels = px(10.);
 pub const TOAST_MAX_WIDTH: Pixels = px(440.);
 pub const ICON_SIZE_TOAST: Pixels = px(16.);
-pub const ICON_SIZE_DETAILS_MULTI: Pixels = px(34.);
 
 // Floating selection bar
 pub const SELECTION_BAR_BOTTOM: Pixels = px(18.);
@@ -335,3 +353,94 @@ pub const DRAG_PREVIEW_MAX_WIDTH: Pixels = px(260.);
 pub const DRAG_PREVIEW_OFFSET: Pixels = px(12.);
 /// Bottom of the notice an action leaves, clear of the selection bar.
 pub const TOAST_ACTION_BOTTOM: Pixels = px(72.);
+
+// File-type icons
+/// How a file-type icon is drawn at one size. Strokes are in the 24-unit
+/// space of the Lucide glyphs, so a larger icon gets proportionally thinner
+/// lines.
+#[derive(Debug, Clone, Copy)]
+pub struct FileIconSpec {
+    /// Width and height of the icon.
+    pub size: Pixels,
+    /// Stroke of the page or folder outline.
+    pub outline_stroke: f32,
+    /// Side of the type glyph as a share of `size`.
+    pub glyph_share: f32,
+    /// Stroke of the type glyph.
+    pub glyph_stroke: f32,
+}
+
+pub const FILE_ICON_COMPACT: FileIconSpec = FileIconSpec {
+    size: px(16.),
+    outline_stroke: 1.9,
+    glyph_share: 0.5,
+    glyph_stroke: 2.8,
+};
+pub const FILE_ICON_ROW: FileIconSpec = FileIconSpec {
+    size: px(24.),
+    outline_stroke: 1.6,
+    glyph_share: 0.5,
+    glyph_stroke: 2.4,
+};
+pub const FILE_ICON_GRID: FileIconSpec = FileIconSpec {
+    size: px(56.),
+    outline_stroke: 1.05,
+    glyph_share: 0.42,
+    glyph_stroke: 2.,
+};
+pub const FILE_ICON_DETAILS: FileIconSpec = FileIconSpec {
+    size: px(80.),
+    outline_stroke: 0.85,
+    glyph_share: 0.4,
+    glyph_stroke: 1.7,
+};
+/// Vertical center of the glyph inside a page icon, as a share of its height;
+/// it sits below the folded corner.
+pub const FILE_ICON_PAGE_GLYPH_CENTER: f32 = 0.6;
+/// The same inside a folder icon, centered on the folder body.
+pub const FILE_ICON_FOLDER_GLYPH_CENTER: f32 = 0.56;
+/// Side of the shortcut and sharing badges as a share of the icon size.
+pub const FILE_ICON_BADGE_SHARE: f32 = 0.46;
+/// Arrow inside the shortcut badge, as a share of the badge.
+pub const FILE_ICON_BADGE_GLYPH_SHARE: f32 = 0.7;
+pub const FILE_ICON_BADGE_STROKE: f32 = 3.;
+/// Offset of the shortcut badge past the icon's bottom-right corner, as a
+/// share of the icon size.
+pub const FILE_ICON_BADGE_OVERHANG: f32 = 0.04;
+/// Icons stacked in the multi-selection preview, and the offset between them.
+pub const DETAILS_STACK_MAX: usize = 3;
+pub const DETAILS_STACK_OFFSET: Pixels = px(14.);
+
+// View modes, sortable headers and marquee selection
+pub const COMPACT_ROW_HEIGHT: Pixels = px(30.);
+/// Sort arrow beside the active column title.
+pub const SORT_ARROW_SIZE: Pixels = px(13.);
+pub const SORT_ARROW_STROKE: f32 = 2.2;
+pub const SORT_HEADER_GAP: Pixels = px(4.);
+/// The grid is measured in plain `f32` pixels: its arithmetic is shared with
+/// hit-testing (see `geometry`).
+pub const GRID_CARD_MIN_WIDTH: f32 = 148.;
+pub const GRID_CARD_HEIGHT: f32 = 148.;
+pub const GRID_GAP: f32 = 12.;
+pub const GRID_PADDING: f32 = 12.;
+pub const GRID_CARD_PADDING: Pixels = px(10.);
+pub const GRID_CARD_GAP: Pixels = px(8.);
+pub const GRID_CARD_RADIUS: Pixels = px(10.);
+/// The square that centers the icon (or preview) of a card.
+pub const GRID_CARD_PREVIEW: Pixels = px(76.);
+/// Checkbox in the top-left corner of a card.
+pub const GRID_CARD_CHECK_INSET: Pixels = px(8.);
+pub const GRID_NAME_LINES: usize = 2;
+/// The sort button above the grid.
+pub const GRID_TOOLBAR_GAP: Pixels = px(8.);
+pub const GRID_SORT_HEIGHT: Pixels = px(28.);
+pub const GRID_SORT_PADDING_X: Pixels = px(10.);
+/// Distance from the list's top and bottom edge where a marquee starts to
+/// scroll it, the fastest scroll in pixels per tick, and the time per tick.
+pub const MARQUEE_EDGE: f32 = 40.;
+pub const MARQUEE_MAX_STEP: f32 = 28.;
+pub const MARQUEE_TICK: std::time::Duration = std::time::Duration::from_millis(16);
+/// Icon of the view mode switcher.
+pub const VIEW_SWITCH_ICON_SIZE: Pixels = px(15.);
+pub const VIEW_SWITCH_WIDTH: Pixels = px(32.);
+pub const GRID_NAME_LINE_HEIGHT: Pixels = px(18.);

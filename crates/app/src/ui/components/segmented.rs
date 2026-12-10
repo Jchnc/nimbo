@@ -1,12 +1,21 @@
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, ClickEvent, FontWeight, SharedString, Window, div};
 
-use super::{ClickHandler, ring};
+use super::{ClickHandler, Icon, ring};
+use crate::assets::IconName;
 use crate::theme::EnvExt;
 use crate::ui::metrics;
 
+/// What a segment shows.
+enum Content {
+    Label(SharedString),
+    /// A glyph, with the text of its tooltip.
+    Icon(IconName, SharedString),
+}
+
 struct Segment {
-    label: SharedString,
+    content: Content,
     selected: bool,
     on_click: ClickHandler,
 }
@@ -27,6 +36,22 @@ impl Segmented {
         }
     }
 
+    /// A segment showing a glyph, named by `tooltip` on hover.
+    pub fn icon_segment(
+        mut self,
+        icon: IconName,
+        tooltip: impl Into<SharedString>,
+        selected: bool,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.segments.push(Segment {
+            content: Content::Icon(icon, tooltip.into()),
+            selected,
+            on_click: std::rc::Rc::new(on_click),
+        });
+        self
+    }
+
     pub fn segment(
         mut self,
         label: impl Into<SharedString>,
@@ -34,7 +59,7 @@ impl Segmented {
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.segments.push(Segment {
-            label: label.into(),
+            content: Content::Label(label.into()),
             selected,
             on_click: std::rc::Rc::new(on_click),
         });
@@ -65,7 +90,6 @@ impl RenderOnce for Segmented {
                             .flex()
                             .items_center()
                             .h(metrics::SEGMENT_HEIGHT)
-                            .px(metrics::SEGMENT_PADDING_X)
                             .rounded(metrics::SEGMENT_RADIUS)
                             .text_size(metrics::FONT_SIZE_SMALL)
                             .cursor_pointer()
@@ -83,7 +107,22 @@ impl RenderOnce for Segmented {
                                 item.text_color(colors.text2)
                                     .hover(|style| style.text_color(colors.text))
                             })
-                            .child(segment.label)
+                            .map(|item| match segment.content {
+                                Content::Label(label) => {
+                                    item.px(metrics::SEGMENT_PADDING_X).child(label)
+                                }
+                                Content::Icon(icon, tooltip) => item
+                                    .justify_center()
+                                    .w(metrics::VIEW_SWITCH_WIDTH)
+                                    .child(
+                                        Icon::new(icon)
+                                            .size(metrics::VIEW_SWITCH_ICON_SIZE)
+                                            .stroke(metrics::ICON_STROKE_HEADER),
+                                    )
+                                    .tooltip(move |window, cx| {
+                                        Tooltip::new(tooltip.clone()).build(window, cx)
+                                    }),
+                            })
                             .on_click(move |event, window, cx| handler(event, window, cx))
                     }),
             )

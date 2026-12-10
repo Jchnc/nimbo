@@ -25,7 +25,7 @@ pub fn selection_bar(
         .map(|item| action_button(item, in_trash, drive, env));
     let clear = {
         let drive = drive.clone();
-        bar_button("clear-selection", env)
+        bar_button("clear-selection", env, true)
             .child(Icon::new(IconName::X).size(metrics::ICON_SIZE_SMALL))
             .on_click(move |_, _, cx| {
                 drive.update(cx, |drive, cx| {
@@ -74,7 +74,11 @@ pub fn selection_bar(
 }
 
 /// The frame shared by every button of the bar.
-fn bar_button(id: impl Into<ElementId>, env: &Env) -> gpui_kit::Stateful<gpui_kit::Div> {
+fn bar_button(
+    id: impl Into<ElementId>,
+    env: &Env,
+    interactive: bool,
+) -> gpui_kit::Stateful<gpui_kit::Div> {
     let hover = env.colors().inv_hover;
     div()
         .id(id)
@@ -86,8 +90,9 @@ fn bar_button(id: impl Into<ElementId>, env: &Env) -> gpui_kit::Stateful<gpui_ki
         .h(metrics::SELECTION_BUTTON_HEIGHT)
         .px(metrics::SELECTION_BUTTON_PADDING_X)
         .rounded(metrics::SELECTION_BUTTON_RADIUS)
-        .cursor_pointer()
-        .hover(move |style| style.bg(hover))
+        .when(interactive, |button| {
+            button.cursor_pointer().hover(move |style| style.bg(hover))
+        })
 }
 
 fn action_button(
@@ -99,16 +104,19 @@ fn action_button(
     let command = item.command;
     // The trash button is an icon alone, as in the design.
     let icon_only = command == Command::Trash && !in_trash;
-    let button = bar_button(SharedString::from(format!("bar-{}", command.id())), env)
-        .child(Icon::new(command.icon()).size(metrics::ICON_SIZE_SMALL))
-        .when(!icon_only, |button| {
-            button.child(env.t(command.label_key()))
-        });
+    let button = bar_button(
+        SharedString::from(format!("bar-{}", command.id())),
+        env,
+        item.enabled,
+    )
+    .child(Icon::new(command.icon()).size(metrics::ICON_SIZE_SMALL))
+    .when(!icon_only, |button| {
+        button.child(env.t(command.label_key()))
+    });
     if !item.enabled {
         return button
             .opacity(metrics::DISABLED_OPACITY)
             .cursor_default()
-            .hover(|style| style)
             .into_any_element();
     }
     let drive = drive.clone();

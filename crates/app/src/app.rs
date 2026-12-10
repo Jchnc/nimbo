@@ -101,8 +101,9 @@ struct Shell {
 
 impl Shell {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let details_open = cx.env().config.layout.details_open;
-        let shell = cx.new(|_| ShellState::new(details_open));
+        let layout = cx.env().config.layout.clone();
+        let shell =
+            cx.new(|_| ShellState::new(layout.details_open).with_view_mode(layout.view_mode));
         let accounts = cx.new(|_| AccountsModel::default());
         let drive = cx.new(|_| DriveModel::new(shell.clone()));
         let session = cx.new(|cx| Session::new(shell.clone(), accounts.clone(), drive.clone(), cx));

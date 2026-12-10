@@ -1,5 +1,5 @@
 use gpui_kit::prelude::*;
-use gpui_kit::{App, FontWeight, Pixels, SharedString, Window, div, img};
+use gpui_kit::{App, FontWeight, ObjectFit, Pixels, SharedString, Window, div, img};
 
 use crate::avatars;
 use crate::theme::EnvExt;
@@ -26,16 +26,33 @@ impl Avatar {
     }
 
     pub fn photo(mut self, url: Option<&str>) -> Self {
-        self.photo = url.map(|url| SharedString::from(url.to_owned()));
+        self.photo = url.map(|url| SharedString::from(sharp_photo_url(url)));
         self
     }
 
-    /// The compact 20px variant used in the account menu.
-    pub fn small(mut self) -> Self {
-        self.size = metrics::AVATAR_SIZE_SMALL;
-        self.font_size = metrics::AVATAR_FONT_SIZE_SMALL;
+    /// The variant of the account menu rows.
+    pub fn menu(mut self) -> Self {
+        self.size = metrics::AVATAR_SIZE_MENU;
+        self.font_size = metrics::AVATAR_FONT_SIZE_MENU;
         self
     }
+}
+
+/// Width Google photo URLs are asked for: about twice the largest avatar, so the
+/// photo stays sharp on high-density screens.
+const PHOTO_REQUEST_SIZE: u32 = 64;
+
+/// Rewrites the size suffix of a Google photo URL (`...=s96-c`) to
+/// [`PHOTO_REQUEST_SIZE`]; other URLs are returned as they are.
+pub(crate) fn sharp_photo_url(url: &str) -> String {
+    if let Some((base, size)) = url.rsplit_once("=s")
+        && let Some((digits, crop)) = size.split_once('-')
+        && !digits.is_empty()
+        && digits.chars().all(|c| c.is_ascii_digit())
+    {
+        return format!("{base}=s{PHOTO_REQUEST_SIZE}-{crop}");
+    }
+    url.to_owned()
 }
 
 /// Up to two uppercase initials taken from the first two words of `name`.
@@ -75,11 +92,13 @@ impl RenderOnce for Avatar {
             .flex_none()
             .size(self.size)
             .rounded(metrics::RADIUS_FULL)
+            .overflow_hidden()
             .bg(colors.accent_soft)
             .map(|avatar| match photo {
                 Some(image) => avatar.child(
                     img(image)
                         .size_full()
+                        .object_fit(ObjectFit::Cover)
                         .rounded(metrics::RADIUS_FULL)
                         .with_fallback(fallback.clone())
                         .with_loading(fallback),
@@ -91,7 +110,23 @@ impl RenderOnce for Avatar {
 
 #[cfg(test)]
 mod tests {
-    use super::initials;
+    use super::{initials, sharp_photo_url};
+
+    #[test]
+    fn asks_google_for_a_sharp_photo() {
+        assert_eq!(
+            sharp_photo_url("https://lh3.googleusercontent.com/a/abc=s96-c"),
+            "https://lh3.googleusercontent.com/a/abc=s64-c"
+        );
+        assert_eq!(
+            sharp_photo_url("https://x.test/p.png"),
+            "https://x.test/p.png"
+        );
+        assert_eq!(
+            sharp_photo_url("https://x.test/a=sx-c"),
+            "https://x.test/a=sx-c"
+        );
+    }
 
     #[test]
     fn takes_the_first_two_words() {

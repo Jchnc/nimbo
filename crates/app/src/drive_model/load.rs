@@ -65,6 +65,7 @@ impl DriveModel {
             search: self.search.clone(),
             everywhere: self.everywhere.clone(),
             recent_limit: Self::recent_limit(cx),
+            open_folders: self.sidebar.expanded(),
         }
     }
 
@@ -188,8 +189,15 @@ impl DriveModel {
 
     /// Makes `snapshot` what is shown.
     fn install(&mut self, mut snapshot: Snapshot, cx: &mut Context<Self>) {
-        if let Some(sidebar) = snapshot.sidebar.take() {
-            self.sidebar = sidebar;
+        if let Some(listing) = snapshot.sidebar.take() {
+            self.sidebar.apply(listing);
+            let path = snapshot
+                .trail
+                .iter()
+                .chain(&snapshot.current)
+                .map(|folder| folder.id.clone());
+            let current = snapshot.current.as_ref().map(|folder| &folder.id);
+            self.sidebar.follow(current, path);
         }
         self.snapshot = snapshot;
         self.selection.retain_listed(&self.snapshot.entries);

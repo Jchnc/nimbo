@@ -3,7 +3,7 @@
 
 use nimbo_core::{FileEntry, FileId};
 
-use crate::snapshot::SidebarFolder;
+use crate::sidebar_tree::SidebarFolder;
 
 /// The entries being dragged out of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +78,9 @@ mod tests {
             id: id(name),
             name: name.to_owned(),
             depth,
+            expanded: false,
+            expandable: true,
+            loading: false,
         }
     }
 

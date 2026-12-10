@@ -3,6 +3,7 @@
 //! in [`crate::drive_model::DriveModel`]; this model owns no I/O.
 
 use gpui_kit::{Context, Pixels, Point};
+use nimbo_config::ViewMode;
 use nimbo_core::{FileId, View};
 
 /// Which top-level screen the window shows.
@@ -97,6 +98,7 @@ pub struct ShellState {
     details_open: bool,
     dialog: Option<Dialog>,
     context_at: Point<Pixels>,
+    view_mode: ViewMode,
 }
 
 impl ShellState {
@@ -109,6 +111,25 @@ impl ShellState {
             details_open,
             dialog: None,
             context_at: Point::default(),
+            view_mode: ViewMode::default(),
+        }
+    }
+
+    /// Starts with the list drawn as `mode` (the saved preference).
+    pub fn with_view_mode(mut self, mode: ViewMode) -> Self {
+        self.view_mode = mode;
+        self
+    }
+
+    /// How the file list is drawn.
+    pub fn view_mode(&self) -> ViewMode {
+        self.view_mode
+    }
+
+    pub fn set_view_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
+        if self.view_mode != mode {
+            self.view_mode = mode;
+            cx.notify();
         }
     }
 

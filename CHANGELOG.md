@@ -7,6 +7,21 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- View modes: table, compact table and a virtualized grid of cards, chosen with a switcher in the header and remembered in `[layout] view_mode` (`table`, `compact` or `grid`).
+- Sorting from the table headers: click a column to sort by it and again to flip the direction; the active column shows an arrow. The grid has a sort button in its toolbar. The header sort button is gone.
+- Marquee selection: drag over empty space to select what the rectangle touches (Ctrl or Shift adds to the selection, the list scrolls near its edges). Icon and name remain the handle for dragging entries to a folder.
+- Arrow, Home, End and Page keys move the selection in every view mode (Left and Right in the grid); Shift extends it.
+
+### Fixed
+
+- The selection bar no longer panics when a selection disables one of its actions.
+
+### Changed
+
+- File-type icons replace the extension tags: a tinted page with a Lucide glyph per type (PDF, spreadsheet, presentation, code, executable, font, design, 3D, archive, media and more), a users glyph on shared folders and an arrow badge on shortcuts. Themes gain `pdf`, `sheet`, `slides`, `code`, `exec`, `font` and `design` file-type colors.
+
 ## [0.0.1] - 2026-12-10
 
 Stage 0: foundations.

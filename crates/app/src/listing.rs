@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use nimbo_core::{FileEntry, FileFilter, SortOrder};
+use nimbo_core::{FileEntry, FileFilter, SortDirection, SortKey, SortOrder};
 
 /// Entries matching `search` (case-insensitive substring of the name; blank
 /// matches everything), with the per-filter counts of that set.
@@ -27,6 +27,21 @@ pub fn search_and_count(
         }
     }
     (matching, counts)
+}
+
+/// The order after the user picks `key` (a column header or the sort menu):
+/// choosing the active key again flips its direction, a new key starts in the
+/// direction that suits it (names and types A to Z, dates and sizes biggest
+/// first).
+pub fn pick_sort(current: SortOrder, key: SortKey) -> SortOrder {
+    if current.key == key {
+        return SortOrder::new(key, current.direction.toggled());
+    }
+    let direction = match key {
+        SortKey::Name | SortKey::Kind => SortDirection::Ascending,
+        SortKey::Modified | SortKey::Size => SortDirection::Descending,
+    };
+    SortOrder::new(key, direction)
 }
 
 /// Applies the type filter and the sort order.
@@ -70,6 +85,34 @@ mod tests {
         let (matching, counts) = search_and_count(sample(), "  ");
         assert_eq!(matching.len(), 4);
         assert_eq!(counts[&FileFilter::Videos], 2);
+    }
+
+    #[test]
+    fn picking_the_active_key_flips_the_direction() {
+        let by_name = SortOrder::new(SortKey::Name, SortDirection::Ascending);
+        let flipped = pick_sort(by_name, SortKey::Name);
+        assert_eq!(
+            flipped,
+            SortOrder::new(SortKey::Name, SortDirection::Descending)
+        );
+        assert_eq!(pick_sort(flipped, SortKey::Name), by_name);
+    }
+
+    #[test]
+    fn picking_another_key_uses_its_natural_direction() {
+        let by_name = SortOrder::new(SortKey::Name, SortDirection::Descending);
+        assert_eq!(
+            pick_sort(by_name, SortKey::Modified),
+            SortOrder::new(SortKey::Modified, SortDirection::Descending)
+        );
+        assert_eq!(
+            pick_sort(by_name, SortKey::Kind),
+            SortOrder::new(SortKey::Kind, SortDirection::Ascending)
+        );
+        assert_eq!(
+            pick_sort(by_name, SortKey::Size).direction,
+            SortDirection::Descending
+        );
     }
 
     #[test]

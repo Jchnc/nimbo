@@ -11,23 +11,26 @@
 //! touches the disk or the network on the UI thread.
 
 mod actions;
+mod breakdown;
 mod load;
 mod select;
+mod sharing;
+mod sidebar;
 mod sync;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, EventEmitter, Task};
-use nimbo_core::{
-    AccountId, FileEntry, FileFilter, FileId, SortDirection, SortKey, SortOrder, View,
-};
+use nimbo_core::{AccountId, FileEntry, FileFilter, FileId, SortKey, SortOrder, View};
 
 use crate::account_services::AccountServices;
+use crate::listing::pick_sort;
 use crate::navigation::{History, parent_view};
 use crate::selection::Selection;
 use crate::shared_drives::Registry;
-use crate::snapshot::{SidebarFolder, Snapshot};
+use crate::sidebar_tree::{SidebarFolder, SidebarTree};
+use crate::snapshot::Snapshot;
 use crate::state::{FolderNode, ShellState, Storage, view_title_key};
 use crate::theme::EnvExt;
 
@@ -101,7 +104,11 @@ pub struct DriveModel {
     selection: Selection,
     info: Option<SelectionInfo>,
     snapshot: Snapshot,
-    sidebar: Vec<SidebarFolder>,
+    sidebar: SidebarTree,
+    /// The tree of every account that is not the one shown.
+    sidebars: HashMap<AccountId, SidebarTree>,
+    /// Bytes per kind of the owned files, for the storage bar.
+    breakdown: breakdown::Breakdown,
     /// Folders whose update means the current content may have changed.
     watched: HashSet<FileId>,
     status: Status,
@@ -128,6 +135,8 @@ pub struct DriveModel {
     renaming: Option<FileId>,
     /// Numbers rows that exist only until Drive answers.
     sequence: u64,
+    /// Counts finished sharing changes, so an open dialog knows to read again.
+    sharing_revision: u64,
 }
 
 impl EventEmitter<DriveEvent> for DriveModel {}
@@ -155,7 +164,9 @@ impl DriveModel {
             selection: Selection::default(),
             info: None,
             snapshot: Snapshot::default(),
-            sidebar: Vec::new(),
+            sidebar: SidebarTree::default(),
+            sidebars: HashMap::new(),
+            breakdown: breakdown::Breakdown::default(),
             watched: HashSet::new(),
             status: Status::Loading,
             quota: None,
@@ -172,6 +183,7 @@ impl DriveModel {
             toast_timer: None,
             renaming: None,
             sequence: 0,
+            sharing_revision: 0,
         }
     }
 
@@ -190,9 +202,11 @@ impl DriveModel {
         self.pump = self.start_pump(&services, cx);
         self.account = Some(services);
         self.reset_view_state();
+        self.sidebar = self.sidebars.remove(&id).unwrap_or_default();
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         cx.emit(DriveEvent::Navigated);
         self.reload(cx);
+        self.refresh_breakdown(cx);
         cx.notify();
     }
 
@@ -211,6 +225,8 @@ impl DriveModel {
         if let Some(account) = self.account.take() {
             let history = std::mem::replace(&mut self.history, History::new(View::MyDriveRoot));
             self.histories.insert(account.id().clone(), history);
+            let tree = std::mem::take(&mut self.sidebar);
+            self.sidebars.insert(account.id().clone(), tree);
         }
     }
 
@@ -224,7 +240,8 @@ impl DriveModel {
         self.selection.clear();
         self.info = None;
         self.snapshot = Snapshot::default();
-        self.sidebar.clear();
+        self.sidebar = SidebarTree::default();
+        self.breakdown = breakdown::Breakdown::default();
         self.watched.clear();
         self.status = Status::Loading;
         self.initial_sync_done = false;
@@ -275,8 +292,14 @@ impl DriveModel {
             || self.everywhere.is_some()
     }
 
-    pub fn sidebar(&self) -> &[SidebarFolder] {
-        &self.sidebar
+    /// The visible rows of the My Drive tree.
+    pub fn sidebar(&self) -> Vec<SidebarFolder> {
+        self.sidebar.rows()
+    }
+
+    /// Whether the My Drive section of the sidebar is unfolded.
+    pub fn sidebar_open(&self) -> bool {
+        self.sidebar.section_open()
     }
 
     pub fn quota(&self) -> Option<Storage> {
@@ -434,12 +457,9 @@ impl DriveModel {
 
     // --- Sort, filter, search ----------------------------------------------
 
+    /// Sorts by `key`, or flips the direction when it is already the key.
     pub fn set_sort(&mut self, key: SortKey, cx: &mut Context<Self>) {
-        let direction = match key {
-            SortKey::Name | SortKey::Kind => SortDirection::Ascending,
-            SortKey::Modified | SortKey::Size => SortDirection::Descending,
-        };
-        self.sort = SortOrder::new(key, direction);
+        self.sort = pick_sort(self.sort, key);
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         self.reload(cx);
     }

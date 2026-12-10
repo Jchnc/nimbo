@@ -14,6 +14,8 @@ pub enum Command {
     Download,
     Move,
     Share,
+    /// Makes the entry public as viewer and copies the link.
+    SharePublic,
     /// Renames in a dialog.
     Rename,
     /// Renames in the name cell (F2).
@@ -35,6 +37,7 @@ impl Command {
             Self::Download => "download",
             Self::Move => "move",
             Self::Share => "share",
+            Self::SharePublic => "share-public",
             Self::Rename | Self::RenameInline => "rename",
             Self::Trash => "trash",
             Self::Restore => "restore",
@@ -53,6 +56,7 @@ impl Command {
             Self::Download => "selection.download",
             Self::Move => "selection.move",
             Self::Share => "selection.share",
+            Self::SharePublic => "context_menu.share_public",
             Self::Rename | Self::RenameInline => "selection.rename",
             Self::Trash => "selection.trash",
             Self::Restore => "selection.restore",
@@ -70,6 +74,7 @@ impl Command {
             Self::Download => IconName::Download,
             Self::Move => IconName::ArrowRight,
             Self::Share => IconName::Share,
+            Self::SharePublic => IconName::Globe,
             Self::Rename | Self::RenameInline => IconName::Pencil,
             Self::Trash | Self::DeleteForever => IconName::Trash,
             Self::Restore => IconName::RotateCcw,
@@ -144,7 +149,7 @@ pub fn menu(count: usize, in_trash: bool, all_starred: bool) -> Vec<Vec<Command>
     }
     let mut manage = vec![Command::Download, Command::Move];
     if single {
-        manage.extend([Command::Share, Command::Rename]);
+        manage.extend([Command::Share, Command::SharePublic, Command::Rename]);
     }
     groups.push(manage);
     groups.push(vec![if all_starred {
@@ -208,6 +213,7 @@ mod tests {
             Command::Open,
             Command::OpenInBrowser,
             Command::CopyLink,
+            Command::SharePublic,
             Command::Share,
             Command::Rename,
         ] {

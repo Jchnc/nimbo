@@ -19,7 +19,7 @@
 //! | `delete_forever(ids)` | `files.delete`; the caller confirms first. |
 //! | `empty_trash()` | `files.emptyTrash`; the caller confirms first. |
 //! | `set_starred(ids, starred)` | Stars or unstars. |
-//! | `share_anyone(id, role)` | "Anyone with the link" as `role`. |
+//! | `share_anyone(id, role)` | "Anyone with the link" as `role` (see `sharing`). |
 //! | `share_with(id, email, role)` | Invites a person. |
 //! | `copy_link(id)` | Copies `webViewLink` and shows a notice. |
 //! | `open_in_browser(id)` | Opens `webViewLink`. |
@@ -52,7 +52,7 @@ use jiff::Timestamp;
 use nimbo_cache::{CacheDb, ListOptions};
 use nimbo_core::{FOLDER_MIME, FileEntry, FileId, FileKind, View};
 use nimbo_drive_api::model::DriveFile;
-use nimbo_drive_api::{DriveClient, DriveError, FileUpdate, NewPermission, Role};
+use nimbo_drive_api::{DriveClient, DriveError, FileUpdate};
 
 use super::{DriveModel, LoadError};
 use crate::commands::Command;
@@ -258,12 +258,12 @@ impl DriveModel {
         }
     }
 
-    fn notice(&mut self, key: &str, cx: &mut Context<Self>) {
+    pub(super) fn notice(&mut self, key: &str, cx: &mut Context<Self>) {
         let text = cx.env().t(key);
         self.show_toast(ToastKind::Info, text, cx);
     }
 
-    fn failed(&mut self, reason: &LoadError, cx: &mut Context<Self>) {
+    pub(super) fn failed(&mut self, reason: &LoadError, cx: &mut Context<Self>) {
         let env = cx.env();
         let reason = match reason {
             LoadError::Network => env.t("error.network"),
@@ -300,6 +300,7 @@ impl DriveModel {
                 },
                 cx,
             ),
+            Command::SharePublic if single => self.copy_public_link(first.id.clone(), cx),
             Command::Rename if single && !in_trash => self.show_dialog(
                 Dialog::Rename {
                     id: first.id.clone(),
@@ -694,82 +695,18 @@ impl DriveModel {
         .detach();
     }
 
-    // --- Sharing -----------------------------------------------------------
-
-    /// Anyone with the link can open the entry as `role`.
-    pub fn share_anyone(&mut self, id: FileId, role: Role, cx: &mut Context<Self>) {
-        self.share(id, NewPermission::anyone(role), "toast.shared_link", cx);
-    }
-
-    /// Invites the person at `email` to the entry as `role`.
-    pub fn share_with(&mut self, id: FileId, email: String, role: Role, cx: &mut Context<Self>) {
-        let email = email.trim().to_owned();
-        if email.is_empty() {
-            return;
-        }
-        self.share(
-            id,
-            NewPermission::user(email, role),
-            "toast.shared_person",
-            cx,
-        );
-    }
-
-    /// Sharing changes what Drive knows, not what the list shows, so the
-    /// only cache edit is the "shared" flag once Drive agrees.
-    fn share(
-        &mut self,
-        id: FileId,
-        permission: NewPermission,
-        success_key: &'static str,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(account) = self.account.clone() else {
-            return;
-        };
-        let session = self.session;
-        let sent = {
-            let (client, db) = (account.client().clone(), account.db().clone());
-            cx.global::<Services>().spawn(async move {
-                client
-                    .permission_create(&id, &permission)
-                    .await
-                    .map_err(|error| LoadError::from(&error))?;
-                let marked = db
-                    .call(move |db| db.update_file(&id, |entry| entry.shared = true).map(drop))
-                    .await;
-                if let Err(error) = marked {
-                    tracing::warn!(%error, "could not mark the entry as shared");
-                }
-                Ok(())
-            })
-        };
-        cx.spawn(async move |this, cx| {
-            let Ok(result) = sent.await else { return };
-            this.update(cx, |this, cx| {
-                if session != this.session {
-                    return;
-                }
-                match result {
-                    Ok(()) => {
-                        this.reload(cx);
-                        this.notice(success_key, cx);
-                    }
-                    Err(reason) => this.failed(&reason, cx),
-                }
-            })
-            .ok();
-        })
-        .detach();
-    }
-
     // --- Links and the browser ---------------------------------------------
 
     /// Copies the link of the entry to the clipboard.
     pub fn copy_link(&mut self, id: FileId, cx: &mut Context<Self>) {
-        self.with_link(id, cx, |this, url, cx| {
+        self.copy_link_with_notice(id, "dialog.share.link_copied", cx);
+    }
+
+    /// Copies the link and shows the notice `key`.
+    pub fn copy_link_with_notice(&mut self, id: FileId, key: &'static str, cx: &mut Context<Self>) {
+        self.with_link(id, cx, move |this, url, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(url));
-            this.notice("dialog.share.link_copied", cx);
+            this.notice(key, cx);
         });
     }
 
@@ -788,7 +725,7 @@ impl DriveModel {
 
     /// Calls `then` with the web link of `id`: the listing knows it, and
     /// Drive is asked when the entry is not on screen.
-    fn with_link(
+    pub(super) fn with_link(
         &mut self,
         id: FileId,
         cx: &mut Context<Self>,

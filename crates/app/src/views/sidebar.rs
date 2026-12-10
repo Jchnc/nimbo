@@ -9,13 +9,14 @@ use nimbo_platform::Os;
 use super::account_menu::AccountMenu;
 use super::appearance::AppearancePopover;
 use super::close_on_outside_press;
+use super::storage_bar::storage_block;
 use super::transfers::choose_and_upload;
 use super::window_controls::drag_region;
 use crate::accounts::AccountsModel;
 use crate::assets::IconName;
 use crate::dragging::{DraggedEntries, sidebar_ancestors};
 use crate::drive_model::DriveModel;
-use crate::format::storage_usage;
+use crate::sidebar_tree::SidebarFolder;
 use crate::state::{Popover, ShellState, view_title_key};
 use crate::theme::{Colors, Env, EnvExt};
 use crate::ui::components::{Avatar, Button, Icon, IconButton, ring};
@@ -165,6 +166,39 @@ impl Sidebar {
             .child(label)
     }
 
+    /// The title of the My Drive section; pressing it folds the tree.
+    fn collapsible_title(&self, open: bool, label: String, colors: &Colors) -> impl IntoElement {
+        let drive = self.drive.clone();
+        let hover = colors.text;
+        div()
+            .id("section-my-drive")
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(metrics::SIDEBAR_SECTION_GAP)
+            .mt(metrics::SECTION_TITLE_PADDING_TOP)
+            .mx(metrics::SECTION_TITLE_PADDING_X)
+            .mb(metrics::SECTION_TITLE_PADDING_BOTTOM)
+            .cursor_pointer()
+            .text_size(metrics::FONT_SIZE_CAPTION)
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(colors.text2)
+            .hover(move |style| style.text_color(hover))
+            .child(label)
+            .child(
+                Icon::new(if open {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                })
+                .size(metrics::SIDEBAR_CHEVRON_ICON_SIZE)
+                .stroke(metrics::ICON_STROKE_CHEVRON),
+            )
+            .on_click(move |_, _, cx| {
+                drive.update(cx, |drive, cx| drive.toggle_sidebar_section(cx));
+            })
+    }
+
     fn nav_list(children: Vec<AnyElement>) -> impl IntoElement {
         div()
             .flex()
@@ -182,7 +216,8 @@ impl Sidebar {
     }
 
     fn folder_items(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let folders = self.drive.read(cx).sidebar().to_vec();
+        let folders = self.drive.read(cx).sidebar();
+        let view = self.drive.read(cx).view().clone();
         let colors = cx.env().colors().clone();
         (0..folders.len())
             .map(|index| {
@@ -192,87 +227,130 @@ impl Sidebar {
                     .collect();
                 let folder = folders[index].clone();
                 let target = folder.id.clone();
-                let indent = (folder.depth > 0).then(|| {
-                    metrics::NAV_INDENT_FIRST + metrics::NAV_INDENT_STEP * (folder.depth - 1) as f32
-                });
+                let active = view == View::Folder(folder.id.clone());
                 let (drive, to) = (self.drive.clone(), target.clone());
                 let (soft, outline) = (colors.accent_soft, colors.accent_border);
-                self.nav_item(
-                    format!("folder-{}", folder.id),
-                    IconName::Folder,
-                    folder.name,
-                    View::Folder(folder.id),
-                    indent,
-                    cx,
-                )
-                .can_drop(move |value, _, _| {
-                    value
-                        .downcast_ref::<DraggedEntries>()
-                        .is_some_and(|dragged| {
-                            let above: Vec<&FileId> = ancestors.iter().collect();
-                            dragged.may_drop_on(&target, &above)
-                        })
-                })
-                .drag_over::<DraggedEntries>(move |style, _, _, _| {
-                    style.bg(soft).border_1().border_color(outline)
-                })
-                .on_drop::<DraggedEntries>(move |dragged, _, cx| {
-                    drive.update(cx, |drive, cx| {
-                        drive.move_to(dragged.ids.clone(), to.clone(), cx);
-                    });
-                })
-                .into_any_element()
+                self.folder_row(folder, active, &colors, cx)
+                    .can_drop(move |value, _, _| {
+                        value
+                            .downcast_ref::<DraggedEntries>()
+                            .is_some_and(|dragged| {
+                                let above: Vec<&FileId> = ancestors.iter().collect();
+                                dragged.may_drop_on(&target, &above)
+                            })
+                    })
+                    .drag_over::<DraggedEntries>(move |style, _, _, _| {
+                        style.bg(soft).border_1().border_color(outline)
+                    })
+                    .on_drop::<DraggedEntries>(move |dragged, _, cx| {
+                        drive.update(cx, |drive, cx| {
+                            drive.move_to(dragged.ids.clone(), to.clone(), cx);
+                        });
+                    })
+                    .into_any_element()
             })
             .collect()
+    }
+
+    /// One folder of the tree: chevron, icon and name. The chevron only
+    /// expands or collapses; the rest of the row opens the folder.
+    fn folder_row(
+        &self,
+        folder: SidebarFolder,
+        active: bool,
+        colors: &Colors,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
+        let indent =
+            metrics::SIDEBAR_TREE_PADDING_LEFT + metrics::SIDEBAR_TREE_INDENT * folder.depth as f32;
+        let view = View::Folder(folder.id.clone());
+        let chevron_hover = colors.border;
+        let chevron = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(metrics::SIDEBAR_CHEVRON_SIZE)
+            .rounded(metrics::SIDEBAR_CHEVRON_RADIUS);
+        let chevron = if folder.expandable {
+            let id = folder.id.clone();
+            chevron
+                .id(format!("chevron-{}", folder.id))
+                .text_color(colors.text2)
+                .hover(move |style| style.bg(chevron_hover))
+                .child(
+                    Icon::new(if folder.expanded {
+                        IconName::ChevronDown
+                    } else {
+                        IconName::ChevronRight
+                    })
+                    .size(metrics::SIDEBAR_CHEVRON_ICON_SIZE)
+                    .stroke(metrics::ICON_STROKE_CHEVRON),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    let id = id.clone();
+                    this.drive
+                        .update(cx, |drive, cx| drive.toggle_sidebar_folder(id, cx));
+                }))
+                .into_any_element()
+        } else {
+            chevron.into_any_element()
+        };
+        div()
+            .id(format!("folder-{}", folder.id))
+            .flex()
+            .flex_none()
+            .items_center()
+            .w_full()
+            .h(metrics::NAV_ITEM_HEIGHT)
+            .pl(indent)
+            .pr(metrics::NAV_ITEM_PADDING_X)
+            .rounded(metrics::RADIUS_CONTROL)
+            .text_size(metrics::FONT_SIZE_BASE)
+            .text_color(colors.text2)
+            .cursor_pointer()
+            .when(active, |item| {
+                let (panel, text, border) = (colors.panel, colors.text, colors.border);
+                item.bg(panel)
+                    .text_color(text)
+                    .font_weight(FontWeight::MEDIUM)
+                    .shadow(ring(metrics::RING_WIDTH, border))
+            })
+            .when(!active, |item| {
+                let (hover, text) = (colors.hover, colors.text);
+                item.hover(move |style| style.bg(hover).text_color(text))
+            })
+            .child(chevron)
+            .child(
+                div()
+                    .flex_none()
+                    .ml(metrics::SIDEBAR_CHEVRON_GAP)
+                    .child(Icon::new(IconName::Folder).stroke(metrics::ICON_STROKE)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .ml(metrics::NAV_ITEM_GAP)
+                    .truncate()
+                    .child(folder.name),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.drive
+                    .update(cx, |drive, cx| drive.navigate(view.clone(), cx));
+            }))
     }
 
     fn footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let env = cx.env();
         let colors = env.colors().clone();
         let popover = self.shell.read(cx).popover();
-        let storage = self.drive.read(cx).quota();
+        let storage = storage_block(self.drive.read(cx), cx);
         let account = self.accounts.read(cx).active().cloned();
         let (name, email, photo) = account
             .map(|a| (a.name, a.email, a.avatar_url))
             .unwrap_or_default();
-
-        let storage_block = storage.map(|storage| {
-            // Without a limit there is nothing to measure the usage against.
-            let fraction = storage
-                .total
-                .map(|total| (storage.used as f32 / total.max(1) as f32).clamp(0., 1.));
-            div()
-                .flex()
-                .flex_col()
-                .gap(metrics::STORAGE_GAP)
-                .px(metrics::STORAGE_PADDING_X)
-                .text_size(metrics::FONT_SIZE_SMALL)
-                .text_color(colors.text2)
-                .child(
-                    div()
-                        .flex()
-                        .justify_between()
-                        .child(env.t("sidebar.storage"))
-                        .child(
-                            div()
-                                .font_family(metrics::FONT_MONO)
-                                .child(storage_usage(&env.i18n, storage)),
-                        ),
-                )
-                .children(fraction.map(|fraction| {
-                    div()
-                        .h(metrics::STORAGE_BAR_HEIGHT)
-                        .rounded(metrics::RADIUS_FULL)
-                        .bg(colors.hover)
-                        .child(
-                            div()
-                                .h_full()
-                                .w(relative(fraction))
-                                .rounded_l(metrics::RADIUS_FULL)
-                                .bg(colors.accent),
-                        )
-                }))
-        });
 
         let shell = self.shell.clone();
         let toggle_account = {
@@ -290,13 +368,13 @@ impl Sidebar {
             }
         };
 
+        let hover = colors.hover;
         let account_row = div()
             .relative()
             .flex()
             .items_center()
             .gap(metrics::ACCOUNT_ROW_GAP)
             .pt(metrics::ACCOUNT_ROW_PADDING_TOP)
-            .px(metrics::ACCOUNT_ROW_PADDING_X)
             .border_t_1()
             .border_color(colors.border)
             .child(
@@ -306,8 +384,11 @@ impl Sidebar {
                     .flex_1()
                     .min_w_0()
                     .items_center()
-                    .gap(metrics::ACCOUNT_ROW_GAP)
+                    .gap(metrics::ACCOUNT_BUTTON_GAP)
+                    .p(metrics::ACCOUNT_BUTTON_PADDING)
+                    .rounded(metrics::RADIUS_CONTROL)
                     .cursor_pointer()
+                    .hover(move |style| style.bg(hover))
                     .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                         toggle_account(event, window, cx);
                     })
@@ -354,12 +435,11 @@ impl Sidebar {
             });
 
         div()
-            .mt_auto()
             .flex()
             .flex_none()
             .flex_col()
             .gap(metrics::FOOTER_GAP)
-            .children(storage_block)
+            .children(storage)
             .child(account_row)
     }
 }
@@ -392,6 +472,7 @@ impl Render for Sidebar {
             self.view_item(IconName::Star, View::Starred, cx),
             self.view_item(IconName::Users, View::SharedWithMe, cx),
         ];
+        let tree_open = self.drive.read(cx).sidebar_open();
         let folders = self.folder_items(cx);
         let more = vec![
             self.view_item(IconName::HardDrive, View::SharedDrives, cx),
@@ -409,11 +490,22 @@ impl Render for Sidebar {
             .pb(metrics::SIDEBAR_PADDING_BOTTOM)
             .child(self.logo(env))
             .child(self.actions(env))
-            .child(Self::nav_list(primary))
-            .child(Self::section_title(env.t("sidebar.my_drive"), &colors))
-            .child(Self::nav_list(folders))
-            .child(Self::section_title(env.t("sidebar.more"), &colors))
-            .child(Self::nav_list(more))
+            // Everything between the actions and the footer scrolls when the
+            // tree is taller than the window; the footer stays in place.
+            .child(
+                div()
+                    .id("sidebar-scroll")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(Self::nav_list(primary))
+                    .child(self.collapsible_title(tree_open, env.t("sidebar.my_drive"), &colors))
+                    .child(Self::nav_list(folders))
+                    .child(Self::section_title(env.t("sidebar.more"), &colors))
+                    .child(Self::nav_list(more)),
+            )
             .child(self.footer(cx))
     }
 }

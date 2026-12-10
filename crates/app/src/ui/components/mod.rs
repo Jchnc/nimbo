@@ -16,7 +16,7 @@ pub use avatar::Avatar;
 pub use badge::{CountBadge, FilterDot};
 pub use button::Button;
 pub use checkbox::Checkbox;
-pub use file_icon::{TagSize, folder_glyph, type_tag};
+pub use file_icon::{FileIcon, FileIconSize, folder_glyph, folder_icon};
 pub use icon::Icon;
 pub use icon_button::IconButton;
 pub use kbd::Kbd;

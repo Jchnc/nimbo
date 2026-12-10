@@ -96,6 +96,7 @@ fn mockup_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
         ),
         folder("backups", "Respaldos VPS", ROOT, clock.days_ago(30, 3)?),
         folder("big", "Archivo grande", ROOT, clock.days_ago(2, 12)?),
+        folder("types", "Muestrario", ROOT, clock.days_ago(1, 9)?),
         folder("g-assets", "Assets", "games", clock.today(10, 24)?),
         folder("g-builds", "Builds", "games", clock.days_ago(1, 21)?),
         folder(
@@ -201,6 +202,7 @@ fn mockup_entries(clock: &Clock) -> Result<Vec<FileEntry>> {
     );
     trashed.trashed = true;
     entries.push(trashed);
+    entries.extend(type_samples(clock)?);
     Ok(entries)
 }
 
@@ -260,4 +262,80 @@ fn main() -> Result<()> {
         BIG_FOLDER_FILES
     );
     Ok(())
+}
+
+/// One file per icon type, a shared folder and shortcuts, in "Muestrario".
+fn type_samples(clock: &Clock) -> Result<Vec<FileEntry>> {
+    const OCTET: &str = "application/octet-stream";
+    const SAMPLES: [(&str, &str); 22] = [
+        ("Archivo comprimido.zip", "application/zip"),
+        ("Entrevista.mp4", "video/mp4"),
+        ("Banda sonora.mp3", "audio/mpeg"),
+        ("Fotografía.jpg", "image/jpeg"),
+        ("Contrato.pdf", "application/pdf"),
+        ("Informe.docx", OCTET),
+        (
+            "Plan de lanzamiento",
+            "application/vnd.google-apps.document",
+        ),
+        ("Notas.md", "text/markdown"),
+        ("Presupuesto.xlsx", OCTET),
+        ("Ventas", "application/vnd.google-apps.spreadsheet"),
+        ("Pitch.pptx", OCTET),
+        ("Presentación", "application/vnd.google-apps.presentation"),
+        ("main.rs", OCTET),
+        ("config.toml", OCTET),
+        ("Instalador.exe", "application/x-msdownload"),
+        ("Geist-Regular.ttf", "font/ttf"),
+        ("Portada.psd", OCTET),
+        ("Prototipo.fig", OCTET),
+        ("Escena.blend", OCTET),
+        ("Datos.bin", OCTET),
+        ("Dibujo", "application/vnd.google-apps.drawing"),
+        ("Formulario", "application/vnd.google-apps.form"),
+    ];
+    let modified = clock.days_ago(2, 11)?;
+    let mut entries: Vec<FileEntry> = SAMPLES
+        .into_iter()
+        .enumerate()
+        .map(|(index, (name, mime))| {
+            file(
+                &format!("type-{index}"),
+                name,
+                mime,
+                "types",
+                (index as u64 + 1) * 317 * 1024,
+                modified,
+            )
+        })
+        .collect();
+    let mut shared = folder("type-shared", "Carpeta compartida", "types", modified);
+    shared.shared = true;
+    entries.push(shared);
+    for (index, (name, mime)) in [
+        ("Acceso directo a Contrato", "application/pdf"),
+        (
+            "Acceso directo a Ventas",
+            "application/vnd.google-apps.spreadsheet",
+        ),
+        ("Acceso directo a Assets", FOLDER_MIME),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut shortcut = file(
+            &format!("type-link-{index}"),
+            name,
+            "application/vnd.google-apps.shortcut",
+            "types",
+            0,
+            modified,
+        );
+        shortcut.size = None;
+        shortcut.md5 = None;
+        shortcut.shortcut_target_id = Some(FileId::new(format!("target-{index}")));
+        shortcut.shortcut_target_mime = Some(mime.to_owned());
+        entries.push(shortcut);
+    }
+    Ok(entries)
 }

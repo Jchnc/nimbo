@@ -1,10 +1,11 @@
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, Window, div};
-use nimbo_core::{FileFilter, SortKey};
+use nimbo_core::{FileFilter, SortDirection, SortKey};
 
+use crate::assets::IconName;
 use crate::drive_model::DriveModel;
 use crate::theme::EnvExt;
-use crate::ui::components::{Menu, MenuItem, MenuTitle};
+use crate::ui::components::{Icon, Menu, MenuItem, MenuTitle};
 use crate::ui::metrics;
 
 const SORT_OPTIONS: [(SortKey, &str); 4] = [
@@ -24,7 +25,7 @@ const FILTER_OPTIONS: [(FileFilter, &str); 7] = [
     (FileFilter::Archives, "filter.archives"),
 ];
 
-/// "Sort by" menu of the header.
+/// "Sort by" menu of the grid toolbar (the table sorts from its column titles).
 #[derive(IntoElement)]
 pub struct SortMenu {
     drive: Entity<DriveModel>,
@@ -39,12 +40,24 @@ impl SortMenu {
 impl RenderOnce for SortMenu {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let env = cx.env();
-        let current = self.drive.read(cx).sort().key;
+        let sort = self.drive.read(cx).sort();
+        let current = sort.key;
+        let arrow = match sort.direction {
+            SortDirection::Ascending => IconName::ArrowUp,
+            SortDirection::Descending => IconName::ArrowDown,
+        };
+        let colors = env.colors();
         let items = SORT_OPTIONS.into_iter().map(|(key, label)| {
             let drive = self.drive.clone();
             MenuItem::new(label)
                 .checkable(current == key)
-                .child(env.t(label))
+                .child(div().flex_1().child(env.t(label)))
+                .children((current == key).then(|| {
+                    Icon::new(arrow)
+                        .size(metrics::SORT_ARROW_SIZE)
+                        .stroke(metrics::SORT_ARROW_STROKE)
+                        .color(colors.text2)
+                }))
                 .on_click(move |_, _, cx| drive.update(cx, |drive, cx| drive.set_sort(key, cx)))
         });
         Menu::new()

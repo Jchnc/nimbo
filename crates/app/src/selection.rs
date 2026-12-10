@@ -23,6 +23,8 @@ pub enum ClickMode {
 pub struct Selection {
     ids: HashSet<FileId>,
     anchor: Option<FileId>,
+    /// The entry keyboard movement starts from: the last one clicked or moved to.
+    cursor: Option<FileId>,
 }
 
 impl Selection {
@@ -41,6 +43,7 @@ impl Selection {
     /// Removes everything; returns whether something was selected.
     pub fn clear(&mut self) -> bool {
         self.anchor = None;
+        self.cursor = None;
         let had = !self.ids.is_empty();
         self.ids.clear();
         had
@@ -51,6 +54,7 @@ impl Selection {
         let Some(entry) = entries.get(index) else {
             return;
         };
+        self.cursor = Some(entry.id.clone());
         match mode {
             ClickMode::Replace => {
                 self.ids.clear();
@@ -76,6 +80,45 @@ impl Selection {
                 // The anchor stays so a following shift-click pivots on it.
                 self.anchor.get_or_insert_with(|| entry.id.clone());
             }
+        }
+    }
+
+    /// The listing index of the cursor, when it is still listed.
+    pub fn cursor_index(&self, entries: &[FileEntry]) -> Option<usize> {
+        let cursor = self.cursor.as_ref()?;
+        entries.iter().position(|e| &e.id == cursor)
+    }
+
+    /// Moves the cursor to `entries[index]` (arrow keys): that entry becomes
+    /// the only selected one, or with `extend` (Shift) the selection spans
+    /// from the anchor to it.
+    pub fn move_to(&mut self, entries: &[FileEntry], index: usize, extend: bool) {
+        let mode = if extend {
+            ClickMode::Range
+        } else {
+            ClickMode::Replace
+        };
+        self.click(entries, index, mode);
+    }
+
+    /// The ids selected right now.
+    pub fn ids(&self) -> &HashSet<FileId> {
+        &self.ids
+    }
+
+    /// Selects `base` plus the entries at `hits` (the live result of a
+    /// marquee); the last hit becomes the cursor. `base` is what was selected
+    /// before the marquee when it adds to the selection, empty otherwise.
+    pub fn set_marquee(&mut self, entries: &[FileEntry], base: &HashSet<FileId>, hits: &[usize]) {
+        self.ids.clone_from(base);
+        self.ids.extend(
+            hits.iter()
+                .filter_map(|i| entries.get(*i))
+                .map(|e| e.id.clone()),
+        );
+        if let Some(entry) = hits.last().and_then(|i| entries.get(*i)) {
+            self.cursor = Some(entry.id.clone());
+            self.anchor.get_or_insert_with(|| entry.id.clone());
         }
     }
 
@@ -108,6 +151,9 @@ impl Selection {
         self.ids.retain(|id| listed.contains(id));
         if self.anchor.as_ref().is_some_and(|a| !listed.contains(a)) {
             self.anchor = None;
+        }
+        if self.cursor.as_ref().is_some_and(|c| !listed.contains(c)) {
+            self.cursor = None;
         }
         self.ids.len() != before
     }
@@ -206,6 +252,49 @@ mod tests {
         assert!(selection.retain_listed(&entries));
         assert_eq!(ids(&selection, &entries), ["id0", "id2"]);
         assert!(!selection.retain_listed(&entries));
+    }
+
+    #[test]
+    fn arrow_keys_move_the_selection_and_shift_extends_it() {
+        let entries = listing(6);
+        let mut selection = Selection::default();
+        selection.move_to(&entries, 2, false);
+        assert_eq!(ids(&selection, &entries), ["id2"]);
+        assert_eq!(selection.cursor_index(&entries), Some(2));
+        selection.move_to(&entries, 4, true);
+        assert_eq!(ids(&selection, &entries), ["id2", "id3", "id4"]);
+        assert_eq!(selection.cursor_index(&entries), Some(4));
+        selection.move_to(&entries, 1, true);
+        assert_eq!(ids(&selection, &entries), ["id1", "id2"]);
+        selection.move_to(&entries, 5, false);
+        assert_eq!(ids(&selection, &entries), ["id5"]);
+    }
+
+    #[test]
+    fn marquee_replaces_or_adds_to_the_base() {
+        let entries = listing(6);
+        let mut selection = Selection::default();
+        selection.click(&entries, 0, ClickMode::Replace);
+        let base = selection.ids().clone();
+        selection.set_marquee(&entries, &base, &[3, 4]);
+        assert_eq!(ids(&selection, &entries), ["id0", "id3", "id4"]);
+        // Shrinking the rectangle gives entries back.
+        selection.set_marquee(&entries, &base, &[3]);
+        assert_eq!(ids(&selection, &entries), ["id0", "id3"]);
+        selection.set_marquee(&entries, &HashSet::new(), &[5]);
+        assert_eq!(ids(&selection, &entries), ["id5"]);
+        selection.set_marquee(&entries, &HashSet::new(), &[]);
+        assert!(selection.is_empty());
+    }
+
+    #[test]
+    fn the_cursor_is_forgotten_with_its_entry() {
+        let mut entries = listing(3);
+        let mut selection = Selection::default();
+        selection.click(&entries, 1, ClickMode::Replace);
+        entries.remove(1);
+        selection.retain_listed(&entries);
+        assert_eq!(selection.cursor_index(&entries), None);
     }
 
     #[test]

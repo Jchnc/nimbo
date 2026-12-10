@@ -3,12 +3,11 @@ use gpui_kit::{AnyElement, FontWeight, div, px};
 use jiff::Zoned;
 use nimbo_core::FileEntry;
 
-use crate::assets::IconName;
 use crate::drive_model::{DriveModel, Label, Location};
 use crate::format::{bytes_label, modified_label, size_column, type_label};
 use crate::state::view_title_key;
 use crate::theme::Env;
-use crate::ui::components::{Icon, TagSize, folder_glyph, type_tag};
+use crate::ui::components::{FileIcon, FileIconSize, folder_icon};
 use crate::ui::metrics;
 
 /// What the panel shows: a preview, a title with subtitle and properties.
@@ -95,12 +94,7 @@ pub fn details_panel(drive: &DriveModel, env: &Env) -> impl IntoElement {
 }
 
 fn folder_preview(env: &Env) -> AnyElement {
-    folder_glyph(
-        env.colors(),
-        metrics::ICON_SIZE_DETAILS_FOLDER,
-        metrics::ICON_STROKE_DETAILS_FOLDER,
-    )
-    .into_any_element()
+    folder_icon(env.colors(), FileIconSize::Details).into_any_element()
 }
 
 /// Nothing selected: the open folder or special view.
@@ -158,17 +152,9 @@ fn entry_content(entry: &FileEntry, drive: &DriveModel, env: &Env) -> PanelConte
             ),
         ]
     };
-    let preview = if entry.is_folder() {
-        folder_preview(env)
-    } else {
-        type_tag(
-            env.colors(),
-            entry.kind,
-            entry.extension_label(),
-            TagSize::Large,
-        )
-        .into_any_element()
-    };
+    let preview = FileIcon::new(entry)
+        .size(FileIconSize::Details)
+        .into_any_element();
     PanelContent {
         preview,
         title: entry.name.clone(),
@@ -186,16 +172,8 @@ fn summary_content(entries: &[&FileEntry], env: &Env) -> PanelContent {
         .filter(|entry| !entry.is_folder())
         .filter_map(|entry| entry.size)
         .sum();
-    let colors = env.colors();
     PanelContent {
-        preview: div()
-            .text_color(colors.text2)
-            .child(
-                Icon::new(IconName::File)
-                    .size(metrics::ICON_SIZE_DETAILS_MULTI)
-                    .stroke(metrics::ICON_STROKE_EMPTY),
-            )
-            .into_any_element(),
+        preview: stacked_preview(entries),
         title: env
             .i18n
             .plural_with("details.item_count", entries.len() as u64, &[]),
@@ -228,4 +206,24 @@ fn location_text(location: Option<&Location>, env: &Env) -> String {
             .join(" / "),
         None => env.t("common.none"),
     }
+}
+
+/// The icons of the first selected entries, fanned out with the first on top.
+fn stacked_preview(entries: &[&FileEntry]) -> AnyElement {
+    let shown = &entries[..entries.len().min(metrics::DETAILS_STACK_MAX)];
+    let icon = FileIconSize::Details.pixels();
+    let width = icon + metrics::DETAILS_STACK_OFFSET * (shown.len() - 1) as f32;
+    div()
+        .relative()
+        .flex_none()
+        .w(width)
+        .h(icon)
+        .children(shown.iter().enumerate().rev().map(|(index, entry)| {
+            div()
+                .absolute()
+                .top_0()
+                .left(metrics::DETAILS_STACK_OFFSET * index as f32)
+                .child(FileIcon::new(entry).size(FileIconSize::Details))
+        }))
+        .into_any_element()
 }

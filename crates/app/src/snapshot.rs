@@ -11,6 +11,7 @@ use nimbo_core::{FileEntry, FileFilter, FileId, SortDirection, SortKey, SortOrde
 
 use crate::listing::{filter_and_sort, search_and_count};
 use crate::navigation::open_target;
+use crate::sidebar_tree::{Listing, Node};
 
 /// What to load: the view and how it is filtered, searched and ordered.
 #[derive(Debug, Clone)]
@@ -23,16 +24,8 @@ pub struct Request {
     /// Whole-drive query submitted with Enter; replaces the view's listing.
     pub everywhere: Option<String>,
     pub recent_limit: u32,
-}
-
-/// A folder of the sidebar tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SidebarFolder {
-    /// The folder to open (a shortcut's target, not the shortcut itself).
-    pub id: FileId,
-    pub name: String,
-    /// 0 for folders directly under My Drive.
-    pub depth: usize,
+    /// Folders expanded in the sidebar, whose subfolders the snapshot carries.
+    pub open_folders: Vec<FileId>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -47,7 +40,7 @@ pub struct Snapshot {
     pub trail: Vec<FileEntry>,
     /// `None` for listings that do not come from the cache, which leave the
     /// sidebar as it was.
-    pub sidebar: Option<Vec<SidebarFolder>>,
+    pub sidebar: Option<Listing>,
     pub initial_sync_done: bool,
     /// My Drive's root folder, once known.
     pub root_id: Option<FileId>,
@@ -114,22 +107,17 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
         _ => (None, Vec::new()),
     };
 
-    let mut chain: Vec<FileId> = Vec::new();
+    let mut wanted: Vec<FileId> = Vec::new();
     if current.is_some() {
-        chain.extend(trail.iter().map(|folder| folder.id.clone()));
-        chain.extend(current.iter().map(|folder| folder.id.clone()));
+        wanted.extend(trail.iter().map(|folder| folder.id.clone()));
+        wanted.extend(current.iter().map(|folder| folder.id.clone()));
     }
-    let folders_by_name = ListOptions {
-        filter: FileFilter::Folders,
-        sort: SortOrder::new(SortKey::Name, SortDirection::Ascending),
-        ..ListOptions::default()
-    };
-    let mut children = HashMap::new();
-    for id in &chain {
-        let folders = db.list(&View::Folder(id.clone()), &folders_by_name)?;
-        children.insert(id.clone(), folders);
+    for id in &request.open_folders {
+        if !wanted.contains(id) {
+            wanted.push(id.clone());
+        }
     }
-    let sidebar = build_sidebar(db.root_folders()?, &chain, &children);
+    let sidebar = sidebar_listing(db, &wanted)?;
 
     Ok(Snapshot {
         entries: Arc::new(entries),
@@ -142,37 +130,32 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
     })
 }
 
-/// Flattens the sidebar tree: the root folders, each followed by its
-/// subfolders when it lies on `chain` (the path to the open folder).
-pub fn build_sidebar(
-    roots: Vec<FileEntry>,
-    chain: &[FileId],
-    children: &HashMap<FileId, Vec<FileEntry>>,
-) -> Vec<SidebarFolder> {
-    fn push(
-        out: &mut Vec<SidebarFolder>,
-        folders: &[FileEntry],
-        depth: usize,
-        chain: &[FileId],
-        children: &HashMap<FileId, Vec<FileEntry>>,
-    ) {
-        for folder in folders {
-            let id = open_target(folder);
-            out.push(SidebarFolder {
-                id: id.clone(),
-                name: folder.name.clone(),
-                depth,
-            });
-            if chain.contains(&id)
-                && let Some(subfolders) = children.get(&id)
-            {
-                push(out, subfolders, depth + 1, chain, children);
-            }
-        }
+fn node_of(folder: &FileEntry) -> Node {
+    Node {
+        id: open_target(folder),
+        name: folder.name.clone(),
     }
-    let mut out = Vec::new();
-    push(&mut out, &roots, 0, chain, children);
-    out
+}
+
+/// Reads the folders under My Drive and the subfolders of `wanted`, by name.
+fn sidebar_listing(db: &CacheDb, wanted: &[FileId]) -> nimbo_cache::Result<Listing> {
+    let roots = db.root_folders()?.iter().map(node_of).collect();
+    let mut children = HashMap::new();
+    for id in wanted {
+        children.insert(id.clone(), child_folders(db, id)?);
+    }
+    Ok(Listing { roots, children })
+}
+
+/// The subfolders of `id`, by name, as the sidebar lists them.
+pub fn child_folders(db: &CacheDb, id: &FileId) -> nimbo_cache::Result<Vec<Node>> {
+    let options = ListOptions {
+        filter: FileFilter::Folders,
+        sort: SortOrder::new(SortKey::Name, SortDirection::Ascending),
+        ..ListOptions::default()
+    };
+    let folders = db.list(&View::Folder(id.clone()), &options)?;
+    Ok(folders.iter().map(node_of).collect())
 }
 
 #[cfg(test)]
@@ -185,48 +168,13 @@ mod tests {
         FileEntry::new(id, id, FOLDER_MIME)
     }
 
-    fn shown(sidebar: &[SidebarFolder]) -> Vec<(&str, usize)> {
-        sidebar.iter().map(|f| (f.id.as_str(), f.depth)).collect()
-    }
-
-    #[test]
-    fn expands_only_the_path_to_the_open_folder() {
-        let roots = vec![folder("assets"), folder("projects"), folder("backups")];
-        let children = HashMap::from([
-            (
-                FileId::new("projects"),
-                vec![folder("games"), folder("portfolio")],
-            ),
-            (FileId::new("games"), vec![folder("levels")]),
-        ]);
-        let chain = [FileId::new("projects"), FileId::new("games")];
-        let sidebar = build_sidebar(roots, &chain, &children);
-        assert_eq!(
-            shown(&sidebar),
-            [
-                ("assets", 0),
-                ("projects", 0),
-                ("games", 1),
-                ("levels", 2),
-                ("portfolio", 1),
-                ("backups", 0),
-            ]
-        );
-    }
-
-    #[test]
-    fn without_a_path_only_the_roots_show() {
-        let roots = vec![folder("a"), folder("b")];
-        let sidebar = build_sidebar(roots, &[], &HashMap::new());
-        assert_eq!(shown(&sidebar), [("a", 0), ("b", 0)]);
-    }
-
     #[test]
     fn shortcuts_point_at_their_target() {
         let mut link = folder("link");
         link.shortcut_target_id = Some(FileId::new("target"));
-        let sidebar = build_sidebar(vec![link], &[], &HashMap::new());
-        assert_eq!(sidebar[0].id, FileId::new("target"));
+        let node = node_of(&link);
+        assert_eq!(node.id, FileId::new("target"));
+        assert_eq!(node.name, "link");
     }
 
     #[test]
@@ -238,6 +186,7 @@ mod tests {
             search: "a".into(),
             everywhere: None,
             recent_limit: 100,
+            open_folders: Vec::new(),
         };
         let all = vec![
             folder("alpha"),

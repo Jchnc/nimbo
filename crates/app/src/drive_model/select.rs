@@ -1,10 +1,13 @@
 //! Selecting and opening entries, and the facts the details panel shows
 //! about the selected one.
 
+use std::collections::HashSet;
+
 use gpui_kit::{AppContext as _, Context};
 use nimbo_core::{FileEntry, FileId, View};
 
 use super::{DriveModel, Location};
+use crate::list_nav::{self, Step};
 use crate::navigation::open_target;
 use crate::selection::ClickMode;
 use crate::services::Services;
@@ -23,6 +26,37 @@ impl DriveModel {
     /// Applies a click on the row at `index`.
     pub fn click(&mut self, index: usize, mode: ClickMode, cx: &mut Context<Self>) {
         self.selection.click(&self.snapshot.entries, index, mode);
+        self.selection_changed(cx);
+    }
+
+    /// Moves the cursor by `step` (arrow keys); `extend` (Shift) grows the
+    /// selection instead of replacing it. Returns the index to scroll into
+    /// view.
+    pub fn move_cursor(
+        &mut self,
+        step: Step,
+        extend: bool,
+        columns: usize,
+        page: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<usize> {
+        let entries = &self.snapshot.entries;
+        let current = self.selection.cursor_index(entries);
+        let index = list_nav::target(step, current, entries.len(), columns, page)?;
+        self.selection.move_to(entries, index, extend);
+        self.selection_changed(cx);
+        Some(index)
+    }
+
+    /// Applies the live result of a marquee: `base` plus the entries at `hits`.
+    pub fn marquee_select(
+        &mut self,
+        base: &HashSet<FileId>,
+        hits: &[usize],
+        cx: &mut Context<Self>,
+    ) {
+        self.selection
+            .set_marquee(&self.snapshot.entries, base, hits);
         self.selection_changed(cx);
     }
 

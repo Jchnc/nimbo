@@ -20,7 +20,21 @@ actions!(
         NewFolder,
         RenameItem,
         TrashItems,
-        DeleteForever
+        DeleteForever,
+        CursorUp,
+        CursorDown,
+        CursorLeft,
+        CursorRight,
+        CursorHome,
+        CursorEnd,
+        CursorPageUp,
+        CursorPageDown,
+        ExtendUp,
+        ExtendDown,
+        ExtendLeft,
+        ExtendRight,
+        ExtendHome,
+        ExtendEnd
     ]
 );
 
@@ -77,6 +91,20 @@ fn action_named(name: &str) -> Option<Box<dyn Action>> {
         "rename" => Box::new(RenameItem),
         "trash" => Box::new(TrashItems),
         "delete_permanently" => Box::new(DeleteForever),
+        "cursor_up" => Box::new(CursorUp),
+        "cursor_down" => Box::new(CursorDown),
+        "cursor_left" => Box::new(CursorLeft),
+        "cursor_right" => Box::new(CursorRight),
+        "cursor_home" => Box::new(CursorHome),
+        "cursor_end" => Box::new(CursorEnd),
+        "cursor_page_up" => Box::new(CursorPageUp),
+        "cursor_page_down" => Box::new(CursorPageDown),
+        "extend_up" => Box::new(ExtendUp),
+        "extend_down" => Box::new(ExtendDown),
+        "extend_left" => Box::new(ExtendLeft),
+        "extend_right" => Box::new(ExtendRight),
+        "extend_home" => Box::new(ExtendHome),
+        "extend_end" => Box::new(ExtendEnd),
         _ => return None,
     })
 }
