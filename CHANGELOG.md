@@ -14,6 +14,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Marquee selection: drag over empty space to select what the rectangle touches (Ctrl or Shift adds to the selection, the list scrolls near its edges). Icon and name remain the handle for dragging entries to a folder.
 - Arrow, Home, End and Page keys move the selection in every view mode (Left and Right in the grid); Shift extends it.
 - A themed scrollbar on the file list and the sidebar. Themes gain `scrollbar_thumb` and `scrollbar_thumb_hover` colors.
+- Nimbo app icon, and executable metadata (product name, version, description, copyright) shown in Explorer and the Task Manager.
+- Windows installer (`nimbo-<version>-windows-x64.msi`): per-user, no administrator rights, Start menu shortcut, upgrades in place and uninstalls cleanly. Built with `cargo xtask msi`.
+- Automatic updates for the installed copy: it checks the latest GitHub release after launch and every few hours, downloads the installer in the background, verifies its SHA-256 and offers "Restart and update" in the sidebar. Settings live in `[updates]` (`enabled`, `startup_delay_s`, `check_interval_h`); development builds and portable copies never update. The installer log is kept as `installer.log` beside the app logs.
 
 ### Fixed
 
@@ -27,6 +30,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Releases publish the installer and its `.sha256` next to the portable zip, which is now named after the version without the `v` (`nimbo-0.3.0-windows-x64.zip`). The release workflow fails when the tag does not match the workspace version.
 - "Empty trash" moves from the header to a notice above a non-empty trash that also says how long items stay there.
 - The storage card shows the amount used out of the quota with its percentage, the bar, the categories from largest to smallest and the free space apart.
 - File-type icons replace the extension tags: a tinted page with a Lucide glyph per type (PDF, spreadsheet, presentation, code, executable, font, design, 3D, archive, media and more), a users glyph on shared folders and an arrow badge on shortcuts. Themes gain `pdf`, `sheet`, `slides`, `code`, `exec`, `font` and `design` file-type colors.

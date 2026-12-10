@@ -15,7 +15,10 @@ Read [docs/PLAN.md](docs/PLAN.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.m
   to commits, pull requests or code.
 - Pull request descriptions are in English: a short summary and a verification checklist.
 - Releases are semantic version tags (`v0.1.0`, `v0.2.0`, ...). Each stage ends with a
-  `CHANGELOG.md` entry ([Keep a Changelog](https://keepachangelog.com/) format).
+  `CHANGELOG.md` entry ([Keep a Changelog](https://keepachangelog.com/) format). Bump
+  `version` in `[workspace.package]` before tagging: the tag must match it, because installed
+  copies compare the two to decide whether to update. Pushing the tag builds and publishes
+  the installer and the portable zip.
 - Never commit secrets. `.env`, `*.local.toml` and `target/` are ignored.
 
 ## Checks

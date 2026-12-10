@@ -51,6 +51,24 @@ sudo apt-get install -y --no-install-recommends \
 
 Install the Xcode Command Line Tools (`xcode-select --install`), then build as above.
 
+### Windows installer
+
+The installer is built with [WiX Toolset 5](https://wixtoolset.org/), which needs the .NET SDK:
+
+```sh
+dotnet tool install --global wix --version 5.0.2
+wix extension add -g WixToolset.UI.wixext/5.0.2
+cargo xtask msi
+```
+
+This writes `target/dist/nimbo-<version>-windows-x64.msi` and its `.sha256`. The installer is
+per-user: it installs into `%LOCALAPPDATA%\Programs\Nimbo` without administrator rights, which
+is what lets the app update itself. Only that installed copy checks for updates; see
+`[updates]` in `assets/default-config.toml`.
+
+`cargo xtask icons` and `cargo xtask installer-art` regenerate the icon and the installer
+images from `assets/brand/nimbo.svg` and `LICENSE`; their output is committed.
+
 ## Configuration
 
 ### Google OAuth credentials
