@@ -27,6 +27,7 @@ mod skeleton;
 mod storage_bar;
 mod toast;
 mod transfers;
+mod update_card;
 mod welcome;
 mod window_controls;
 

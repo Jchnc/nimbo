@@ -74,6 +74,7 @@ icons! {
     Pause => "pause",
     Pencil => "pencil",
     Play => "play",
+    RefreshCw => "refresh-cw",
     RotateCcw => "rotate-ccw",
     Search => "search",
     Share => "share-2",

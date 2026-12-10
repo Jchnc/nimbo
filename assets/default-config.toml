@@ -48,6 +48,11 @@ spreadsheet = "xlsx"
 presentation = "pptx"
 drawing = "png"
 
+[updates]                   # installed copies only; development builds never update
+enabled = true
+startup_delay_s = 30        # wait this long after launch before the first check
+check_interval_h = 6
+
 # OAuth client credentials. Normally embedded at build time; set them here
 # (or in config.local.toml, which is git-ignored) only for local development.
 # [oauth]

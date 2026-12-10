@@ -12,6 +12,7 @@ use super::appearance::AppearancePopover;
 use super::close_on_outside_press;
 use super::storage_bar::storage_block;
 use super::transfers::choose_and_upload;
+use super::update_card::update_card;
 use super::window_controls::drag_region;
 use crate::accounts::AccountsModel;
 use crate::assets::IconName;
@@ -22,6 +23,7 @@ use crate::state::{Popover, ShellState, view_title_key};
 use crate::theme::{Colors, Env, EnvExt};
 use crate::ui::components::{Avatar, Button, Icon, IconButton, ring};
 use crate::ui::metrics;
+use crate::updates_model::UpdatesModel;
 
 /// Navigation, quick actions, storage and the account row.
 pub struct Sidebar {
@@ -41,6 +43,8 @@ impl Sidebar {
         cx.observe(&shell, |_, _, cx| cx.notify()).detach();
         cx.observe(&accounts, |_, _, cx| cx.notify()).detach();
         cx.observe(&drive, |_, _, cx| cx.notify()).detach();
+        cx.observe(&UpdatesModel::global(cx), |_, _, cx| cx.notify())
+            .detach();
         Self {
             shell,
             accounts,
@@ -445,6 +449,7 @@ impl Sidebar {
             .pt(metrics::FOOTER_PADDING_TOP)
             .border_t_1()
             .border_color(colors.border)
+            .children(update_card(cx))
             .children(storage)
             .child(account_row)
     }

@@ -33,6 +33,7 @@ mod theme;
 mod transfer_text;
 mod transfers_model;
 mod ui;
+mod updates_model;
 mod views;
 
 fn main() -> anyhow::Result<()> {

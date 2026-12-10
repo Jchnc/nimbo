@@ -24,6 +24,7 @@ pub struct Config {
     pub transfers: Transfers,
     pub auth: Auth,
     pub export: Export,
+    pub updates: Updates,
     #[serde(default)]
     pub oauth: OAuth,
 }
@@ -152,6 +153,17 @@ pub struct Export {
     pub spreadsheet: String,
     pub presentation: String,
     pub drawing: String,
+}
+
+/// Self-update of installed copies from the published releases.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Updates {
+    pub enabled: bool,
+    /// Delay after launch before the first check, in seconds.
+    pub startup_delay_s: u64,
+    /// Time between checks, in hours.
+    pub check_interval_h: u64,
 }
 
 /// Optional OAuth client credentials overriding the build-time ones.

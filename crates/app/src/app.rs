@@ -21,6 +21,7 @@ use crate::state::{Screen, ShellState};
 use crate::theme::{self, Env, EnvExt};
 use crate::transfers_model::TransfersModel;
 use crate::ui::metrics;
+use crate::updates_model::UpdatesModel;
 use crate::views::{Content, DialogHost, Header, Sidebar, Welcome, resize_borders};
 
 /// Starts the application and blocks until the last window closes.
@@ -44,6 +45,7 @@ fn start(env: Env, cx: &mut App) -> Result<()> {
     cx.set_global(env);
     cx.set_global(services);
     TransfersModel::install(cx);
+    UpdatesModel::install(cx);
     theme::sync_component_theme(cx);
     actions::bind_keys(&keymap, cx);
     cx.on_window_closed(|cx, _| {

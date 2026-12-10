@@ -499,3 +499,7 @@ pub const MARQUEE_TICK: std::time::Duration = std::time::Duration::from_millis(1
 pub const VIEW_SWITCH_ICON_SIZE: Pixels = px(15.);
 pub const VIEW_SWITCH_WIDTH: Pixels = px(32.);
 pub const GRID_NAME_LINE_HEIGHT: Pixels = px(18.);
+
+// Update notice in the sidebar footer
+pub const UPDATE_CARD_GAP: Pixels = px(8.);
+pub const UPDATE_CARD_PADDING: Pixels = px(10.);

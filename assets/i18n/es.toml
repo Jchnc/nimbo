@@ -329,3 +329,8 @@ other = "Otros"
 free = "Libre"
 of_total = "de {total}"
 percent_used = "{value} % usado"
+
+[updates]
+ready = "Actualización lista"
+version = "Nimbo {version} · Novedades"
+restart = "Reiniciar y actualizar"

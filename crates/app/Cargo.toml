@@ -20,6 +20,7 @@ nimbo-platform.workspace = true
 nimbo-auth.workspace = true
 nimbo-transfer.workspace = true
 nimbo-cache.workspace = true
+nimbo-update.workspace = true
 nimbo-drive-api.workspace = true
 gpui-kit.workspace = true
 anyhow.workspace = true
