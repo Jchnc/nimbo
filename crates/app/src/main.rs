@@ -1,5 +1,8 @@
 //! Nimbo, a native Google Drive file manager.
 
+// Release builds are GUI programs; debug builds keep a console for logs.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod account_services;
 mod accounts;
 mod actions;

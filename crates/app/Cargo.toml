@@ -37,3 +37,7 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
+
+[build-dependencies]
+toml.workspace = true
+winresource = "0.1.34"
