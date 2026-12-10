@@ -19,6 +19,7 @@ pub struct Config {
     pub appearance: Appearance,
     pub runtime: Runtime,
     pub layout: Layout,
+    pub ui: Ui,
     pub sync: SyncSettings,
     pub transfers: Transfers,
     pub auth: Auth,
@@ -52,6 +53,14 @@ pub struct Layout {
     pub sidebar_width: u32,
     pub details_width: u32,
     pub details_open: bool,
+}
+
+/// Behavior of the interface that is not layout.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ui {
+    /// How long a notice about an action stays on screen, in milliseconds.
+    pub toast_duration_ms: u64,
 }
 
 /// Metadata synchronization settings.
@@ -190,6 +199,7 @@ impl Config {
         let positive = [
             ("layout.sidebar_width", u64::from(self.layout.sidebar_width)),
             ("layout.details_width", u64::from(self.layout.details_width)),
+            ("ui.toast_duration_ms", self.ui.toast_duration_ms),
             ("sync.poll_interval_s", self.sync.poll_interval_s),
             ("auth.sign_in_timeout_s", self.auth.sign_in_timeout_s),
             ("sync.page_size", u64::from(self.sync.page_size)),
@@ -297,6 +307,7 @@ mod tests {
         assert_eq!(config.appearance.theme, "oscuro");
         assert_eq!(config.transfers.max_concurrent, 3);
         assert_eq!(config.transfers.download_dir(), None);
+        assert_eq!(config.ui.toast_duration_ms, 4000);
         assert_eq!(config.oauth, OAuth::default());
     }
 
