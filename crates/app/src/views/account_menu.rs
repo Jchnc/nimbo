@@ -3,7 +3,8 @@ use gpui_kit::{App, ElementId, Entity, FontWeight, Window, div};
 
 use crate::accounts::AccountsModel;
 use crate::assets::IconName;
-use crate::state::ShellState;
+use crate::lock::LockModel;
+use crate::state::{Dialog, ShellState};
 use crate::theme::{Colors, EnvExt};
 use crate::ui::components::{Avatar, Icon, Menu, MenuItem, MenuSeparator, MenuTitle};
 use crate::ui::metrics;
@@ -66,9 +67,13 @@ impl RenderOnce for AccountMenu {
         let accounts = self.accounts.read(cx);
         let active = accounts.active_id().cloned();
         let sign_out_target = accounts.active().cloned();
+        let lock = LockModel::global(cx);
+        let lock = lock.read(cx);
+        let lock_available = lock.available();
 
         let rows = accounts.accounts().iter().map(|account| {
             let is_active = active.as_ref() == Some(&account.id);
+            let is_locked = lock.is_locked(&account.id);
             let (shell, model, id) = (
                 self.shell.clone(),
                 self.accounts.clone(),
@@ -87,6 +92,14 @@ impl RenderOnce for AccountMenu {
                     colors.text,
                     colors,
                 ))
+                .when(is_locked, |item| {
+                    item.child(
+                        div()
+                            .flex_none()
+                            .text_color(colors.text3)
+                            .child(Icon::new(IconName::Lock).size(metrics::ICON_SIZE_CHECK)),
+                    )
+                })
                 .child(
                     // The check column is always there, so names never shift.
                     div()
@@ -146,6 +159,52 @@ impl RenderOnce for AccountMenu {
                 })
         });
 
+        // Only accounts that can be protected are offered the lock entries.
+        let security = lock_available
+            .then(|| active.clone())
+            .flatten()
+            .map(|account| {
+                let shell = self.shell.clone();
+                MenuItem::new("account-security")
+                    .height(metrics::ACCOUNT_ACTION_HEIGHT)
+                    .child(icon_slot(IconName::ShieldCheck))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(env.t("account.security")),
+                    )
+                    .on_click(move |_, _, cx| {
+                        shell.update(cx, |shell, cx| {
+                            shell.close_popovers(cx);
+                            shell.show_dialog(
+                                Dialog::Security {
+                                    account: account.clone(),
+                                },
+                                cx,
+                            );
+                        });
+                    })
+            });
+        let lock_all = (lock_available && lock.any_enabled()).then(|| {
+            let (shell, lock) = (self.shell.clone(), LockModel::global(cx));
+            MenuItem::new("account-lock-all")
+                .height(metrics::ACCOUNT_ACTION_HEIGHT)
+                .child(icon_slot(IconName::Lock))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(env.t("account.lock_all")),
+                )
+                .on_click(move |_, _, cx| {
+                    shell.update(cx, |shell, cx| shell.close_popovers(cx));
+                    lock.update(cx, |lock, cx| lock.lock_all(cx));
+                })
+        });
+
         Menu::new()
             .w(metrics::ACCOUNT_MENU_WIDTH)
             .flex_none()
@@ -153,6 +212,8 @@ impl RenderOnce for AccountMenu {
             .children(rows)
             .child(MenuSeparator)
             .child(add)
+            .children(security)
+            .children(lock_all)
             .children(sign_out)
     }
 }

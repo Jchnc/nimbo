@@ -32,6 +32,8 @@ switcher = "Accounts"
 add = "Add another account"
 sign_out = "Sign out"
 session_expired = "Session expired"
+security = "Security and lock…"
+lock_all = "Lock all accounts"
 
 [header]
 back = "Back"
@@ -378,6 +380,9 @@ view_grid = "Grid view"
 theme = "Theme: {name}"
 accent = "Accent: {name}"
 empty_trash = "Empty trash"
+lock_now = "Lock now"
+lock_all = "Lock all accounts"
+security = "Security and lock…"
 
 [drag_out]
 failed = "Could not drag the files out: {reason}"
@@ -421,3 +426,112 @@ other = "{count} files will be moved to the trash ({size}). They keep using spac
 [cleanup.largest_summary]
 one = "{size} in your largest file"
 other = "{size} in your {count} largest files"
+
+[dialog.lock_wiped]
+title = "Local data erased"
+text = "Nimbo erased what it kept for this account on this computer. Your Google Drive content has not changed. Sign in again to keep using it."
+sign_in = "Sign in"
+
+[lock]
+password_placeholder = "Nimbo password"
+unlock = "Unlock"
+checking = "Checking…"
+unlock_with = "Unlock with {method}"
+biometric_waiting = "Waiting for {method}…"
+forgot = "Forgot your password?"
+switch_account = "Switch account"
+forgot_title = "Forgot your password?"
+forgot_text = "Nimbo cannot recover it: there is no recovery key. To use this account again, Nimbo will erase everything it saved on this computer (cache, thumbnails and the session) and you will have to sign in with Google again."
+forgot_reassure = "Your Google Drive files are not touched: nothing you have in the cloud is lost."
+forgot_confirm = "Erase data and sign in again"
+wiping = "Erasing local data…"
+
+[lock.method]
+windows_hello = "Windows Hello"
+touch_id = "Touch ID"
+other = "fingerprint"
+
+[lock.error]
+wrong_password = "Wrong password."
+wait = "Too many attempts. Try again in {time}."
+biometric_cancelled = "The check was not completed. Try again or type your password."
+biometric_unavailable = "{method} cannot be used right now. Type your password."
+generic = "Could not unlock. Try again."
+wipe_failed = "Could not erase the local data. Try again."
+
+[lock.error.attempts_left]
+one = "{count} attempt left before this account's local data is erased."
+other = "{count} attempts left before this account's local data is erased."
+
+[lock.strength]
+label = "Strength: {level}"
+weak = "weak"
+fair = "fair"
+good = "good"
+strong = "excellent"
+
+[security]
+title = "Security and lock"
+intro = "Protect this account with a Nimbo password. While it is locked, Nimbo shows no file names, folders, thumbnails or notices with names until you enter it."
+no_recovery = "Nimbo cannot recover the password. If you forget it, you will have to erase the account's local data and sign in with Google again; your content on Drive is not affected."
+status_on = "Lock is on"
+status_off = "Lock is off"
+password = "Password"
+password_repeat = "Repeat the password"
+password_current = "Current password"
+password_new = "New password"
+min_length = "At least {count} characters."
+enable = "Turn on lock"
+lock_now = "Lock now"
+change_password = "Change password"
+change_title = "Change password"
+change_confirm = "Save password"
+changed = "Password changed."
+disable = "Turn off lock…"
+disable_title = "Turn off the lock"
+disable_text = "Type your password to remove the protection. Nimbo will decrypt this account's data on this computer."
+disable_confirm = "Turn off lock"
+back = "Back"
+
+[security.biometric]
+title = "Unlock with {method}"
+text = "Use it instead of typing the password. The password always keeps working."
+failed = "Could not turn on {method}."
+
+[security.progress]
+enabling_title = "Protecting your account"
+enabling_text = "Nimbo is encrypting this account's data on this computer. It only happens once, may take a moment and needs nothing from you."
+disabling_title = "Removing the protection"
+disabling_text = "Nimbo is decrypting this account's data on this computer. It may take a moment."
+percent = "{percent}%"
+
+[security.error]
+wrong_password = "Wrong password."
+wait = "Too many attempts. Try again in a moment."
+too_short = "Use at least {count} characters."
+mismatch = "The passwords do not match."
+generic = "The operation could not be completed. Try again."
+
+[security.idle]
+title = "Lock when idle"
+text = "Without using Nimbo for"
+minutes = "{count} min"
+
+[security.options]
+os_lock = "Lock with the computer"
+os_lock_text = "When the Windows session locks or the computer goes to sleep."
+minimize = "Lock on minimize"
+minimize_text = "When the Nimbo window is minimized."
+strict = "Strict mode"
+strict_text = "When locking, Nimbo forgets the key and stops syncing until you unlock. Off, syncing continues in the background."
+hide_email = "Hide the email when locked"
+hide_email_text = "The lock screen shows only your name."
+wipe = "Erase data after failed attempts"
+wipe_text = "After that many wrong passwords in a row, Nimbo erases this account's local data."
+wipe_count = "{count}"
+
+[security.offer]
+title = "Protect this account"
+text = "If you share this computer or step away from it, a Nimbo password hides your files until you enter it. It is optional and you can turn it on any time from the account menu."
+protect = "Protect now"
+later = "Not now"

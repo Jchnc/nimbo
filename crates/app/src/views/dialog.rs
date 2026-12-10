@@ -10,14 +10,17 @@ use gpui_kit::{
 };
 
 use super::{
-    command_palette, confirm_dialog, move_dialog, new_folder_dialog, rename_dialog, share_dialog,
+    command_palette, confirm_dialog, move_dialog, new_folder_dialog, rename_dialog,
+    security_dialog, share_dialog,
 };
 use crate::accounts::AccountsModel;
 use crate::drive_model::DriveModel;
 use crate::state::{Dialog, ShellState, SignInFailure};
+use crate::state_store::StateStore;
 use crate::theme::EnvExt;
 use crate::ui::components::{Button, Menu};
 use crate::ui::metrics;
+use nimbo_core::AccountId;
 
 /// Shows whichever dialog the shell state asks for. Dialogs that hold input
 /// state are views created when they open and dropped when they close.
@@ -57,7 +60,13 @@ impl DialogHost {
     ) -> Option<AnyView> {
         let (shell, drive) = (self.shell.clone(), self.drive.clone());
         Some(match dialog {
-            Dialog::SessionExpired { .. } | Dialog::SignInFailed(_) => return None,
+            Dialog::SessionExpired { .. }
+            | Dialog::SignInFailed(_)
+            | Dialog::ProtectOffer { .. }
+            | Dialog::LockWiped => return None,
+            Dialog::Security { account } => {
+                security_dialog::open(account.clone(), shell, window, cx)
+            }
             Dialog::Rename { id, name } => {
                 rename_dialog::open(id.clone(), name.clone(), shell, drive, window, cx)
             }
@@ -225,7 +234,7 @@ pub(super) fn caption(text: impl Into<SharedString>, cx: &App) -> impl IntoEleme
         .child(text.into())
 }
 
-/// The dialogs that only show a message and one button.
+/// The dialogs that only show a message and one or two buttons.
 fn message_panel(
     dialog: &Dialog,
     shell: &Entity<ShellState>,
@@ -247,27 +256,77 @@ fn message_panel(
             };
             (env.t("dialog.sign_in_failed.title"), env.t(key))
         }
+        Dialog::ProtectOffer { .. } => {
+            (env.t("security.offer.title"), env.t("security.offer.text"))
+        }
+        Dialog::LockWiped => (
+            env.t("dialog.lock_wiped.title"),
+            env.t("dialog.lock_wiped.text"),
+        ),
         _ => return div().into_any_element(),
     };
     let close = {
         let shell = shell.clone();
         move |cx: &mut App| shell.update(cx, |shell, cx| shell.close_dialog(cx))
     };
-    let action = match dialog {
-        Dialog::SessionExpired { .. } => {
-            let accounts = accounts.clone();
-            Button::primary("dialog-sign-in", env.t("dialog.session_expired.sign_in")).on_click(
-                move |_, _, cx| {
-                    close(cx);
-                    accounts.update(cx, |accounts, cx| accounts.request_add(cx));
-                },
-            )
-        }
-        _ => Button::outline("dialog-close", env.t("dialog.sign_in_failed.close"))
-            .on_click(move |_, _, cx| close(cx)),
-    };
+    let buttons: Vec<Button> =
+        match dialog {
+            Dialog::SessionExpired { .. } => {
+                let accounts = accounts.clone();
+                vec![
+                    Button::primary("dialog-sign-in", env.t("dialog.session_expired.sign_in"))
+                        .on_click(move |_, _, cx| {
+                            close(cx);
+                            accounts.update(cx, |accounts, cx| accounts.request_add(cx));
+                        }),
+                ]
+            }
+            Dialog::LockWiped => {
+                let accounts = accounts.clone();
+                vec![
+                    Button::primary("dialog-sign-in", env.t("dialog.lock_wiped.sign_in")).on_click(
+                        move |_, _, cx| {
+                            close(cx);
+                            accounts.update(cx, |accounts, cx| accounts.request_add(cx));
+                        },
+                    ),
+                ]
+            }
+            Dialog::ProtectOffer { account } => {
+                let (later_account, now_account) = (account.clone(), account.clone());
+                let (later_close, shell) = (close.clone(), shell.clone());
+                vec![
+                    Button::outline("dialog-protect-later", env.t("security.offer.later"))
+                        .on_click(move |_, _, cx| {
+                            dismiss_offer(&later_account, cx);
+                            later_close(cx);
+                        }),
+                    Button::primary("dialog-protect-now", env.t("security.offer.protect"))
+                        .on_click(move |_, _, cx| {
+                            dismiss_offer(&now_account, cx);
+                            let account = now_account.clone();
+                            shell.update(cx, |shell, cx| {
+                                shell.show_dialog(Dialog::Security { account }, cx)
+                            });
+                        }),
+                ]
+            }
+            _ => vec![
+                Button::outline("dialog-close", env.t("dialog.sign_in_failed.close"))
+                    .on_click(move |_, _, cx| close(cx)),
+            ],
+        };
     panel(title)
         .child(div().text_color(colors.text2).child(text))
-        .child(actions([action]))
+        .child(actions(buttons))
         .into_any_element()
+}
+
+/// The offer to protect an account is made once: whichever way the user
+/// answers, it is not shown again.
+fn dismiss_offer(account: &AccountId, cx: &mut App) {
+    let key = account.as_str().to_owned();
+    StateStore::update(cx, |state| {
+        state.lock.entry(key).or_default().offer_dismissed = true;
+    });
 }

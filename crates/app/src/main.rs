@@ -23,6 +23,7 @@ mod geometry;
 mod list_nav;
 mod listing;
 mod loading;
+mod lock;
 mod navigation;
 mod palette;
 mod path_bar;

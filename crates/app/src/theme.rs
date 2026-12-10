@@ -205,6 +205,8 @@ impl Env {
         i18n: I18n,
         keymap: Keymap,
     ) -> anyhow::Result<Self> {
+        #[cfg(debug_assertions)]
+        let config = crate::dev_fixture::themed(config);
         let palette = catalog.palette(&config.appearance.theme, &config.appearance.accent)?;
         Ok(Self {
             colors: Colors::from_palette(&palette),

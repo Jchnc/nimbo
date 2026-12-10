@@ -11,12 +11,14 @@ use nimbo_platform::Os;
 
 use crate::accounts::AccountsModel;
 use crate::actions::{
-    self, Dismiss, EditPath, FocusSearch, GoBack, GoForward, NewFolder, OpenPalette, Refresh,
-    ToggleDetails,
+    self, Dismiss, EditPath, FocusSearch, GoBack, GoForward, LockNow, NewFolder, OpenPalette,
+    Refresh, ToggleDetails,
 };
 use crate::assets::{self, Assets};
 use crate::bootstrap::{self, Bootstrap};
 use crate::drive_model::DriveModel;
+use crate::lock::probe::input_probe;
+use crate::lock::{self, LockEvent, LockModel};
 use crate::services::Services;
 use crate::session::Session;
 use crate::state::{Dialog, Screen, ShellState};
@@ -26,7 +28,7 @@ use crate::theme::{self, Env, EnvExt};
 use crate::transfers_model::TransfersModel;
 use crate::ui::metrics;
 use crate::updates_model::UpdatesModel;
-use crate::views::{Content, DialogHost, Header, Sidebar, Welcome, resize_borders};
+use crate::views::{Content, DialogHost, Header, LockScreen, Sidebar, Welcome, resize_borders};
 
 /// Starts the application and blocks until the last window closes.
 pub fn run() -> Result<()> {
@@ -102,11 +104,16 @@ struct Shell {
     header: Entity<Header>,
     content: Entity<Content>,
     welcome: Entity<Welcome>,
+    lock_screen: Entity<LockScreen>,
+    lock: Entity<LockModel>,
+    accounts: Entity<AccountsModel>,
     dialogs: Entity<DialogHost>,
     drive: Entity<DriveModel>,
     _session: Entity<Session>,
     focus: FocusHandle,
     _bounds: Subscription,
+    _lock_events: Subscription,
+    _visibility: Subscription,
 }
 
 impl Shell {
@@ -123,11 +130,22 @@ impl Shell {
             .unwrap_or_default();
         let loading = cx.env().config.loading.clone();
         let drive = cx.new(|_| DriveModel::new(shell.clone(), sort, &loading));
-        let session = cx.new(|cx| Session::new(shell.clone(), accounts.clone(), drive.clone(), cx));
+        let lock = LockModel::install(lock::default_service(), accounts.clone(), cx);
+        let session = cx.new(|cx| {
+            Session::new(
+                shell.clone(),
+                accounts.clone(),
+                drive.clone(),
+                lock.clone(),
+                cx,
+            )
+        });
 
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         cx.observe(&shell, |_, _, cx| cx.notify()).detach();
+        cx.observe(&lock, |_, _, cx| cx.notify()).detach();
+        cx.observe(&accounts, |_, _, cx| cx.notify()).detach();
         if cx.env().config.sync.sync_on_focus {
             cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
@@ -139,6 +157,18 @@ impl Shell {
         let bounds = cx.observe_window_bounds(window, |_, window, cx| {
             state_store::record_window(window, cx);
         });
+        let lock_events = cx.subscribe(&lock, |this, _, event: &LockEvent, cx| {
+            if matches!(event, LockEvent::Locked(_)) {
+                this.forget_overlays(cx);
+            }
+        });
+        // A minimized window counts as hidden; some accounts lock when that happens.
+        let visibility = window.observe_window_visibility(|visibility, _, cx| {
+            if !visibility.is_visible() {
+                LockModel::global(cx).update(cx, |lock, cx| lock.window_hidden(cx));
+            }
+        });
+        let lock_screen = cx.new(|cx| LockScreen::new(lock.clone(), accounts.clone(), window, cx));
         let content = cx.new(|cx| Content::new(shell.clone(), drive.clone(), window, cx));
         let list_focus = content.read(cx).list_focus(cx);
         let dialog_focus = list_focus.clone();
@@ -147,6 +177,8 @@ impl Shell {
             header: cx.new(|cx| Header::new(shell.clone(), drive.clone(), list_focus, window, cx)),
             content,
             welcome: cx.new(|cx| Welcome::new(shell.clone(), accounts.clone(), window, cx)),
+            lock_screen,
+            lock,
             dialogs: cx.new(|cx| {
                 DialogHost::new(
                     shell.clone(),
@@ -157,10 +189,13 @@ impl Shell {
                 )
             }),
             drive,
+            accounts,
             _session: session,
             shell,
             focus,
             _bounds: bounds,
+            _lock_events: lock_events,
+            _visibility: visibility,
         }
     }
 }
@@ -169,6 +204,8 @@ impl Render for Shell {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.env().colors();
         let ready = self.shell.read(cx).screen() == Screen::Ready;
+        let gated = self.gated(cx);
+        let activity = self.lock.read(cx).activity();
         div()
             .key_context("Shell")
             .track_focus(&self.focus)
@@ -204,7 +241,7 @@ impl Render for Shell {
                 TransfersModel::global(cx).update(cx, |model, cx| model.dismiss_drag(cx));
             }))
             .on_action(cx.listener(|this, _: &NewFolder, _, cx| {
-                if this.shell.read(cx).screen() == Screen::Ready {
+                if this.interactive(cx) {
                     this.drive
                         .update(cx, |drive, cx| drive.request_new_folder(cx));
                 }
@@ -234,13 +271,13 @@ impl Render for Shell {
                 }),
             )
             .on_action(cx.listener(|this, _: &EditPath, window, cx| {
-                if this.shell.read(cx).screen() == Screen::Ready {
+                if this.interactive(cx) {
                     this.header
                         .update(cx, |header, cx| header.edit_path(window, cx));
                 }
             }))
             .on_action(cx.listener(|this, _: &OpenPalette, _, cx| {
-                if this.shell.read(cx).screen() != Screen::Ready {
+                if !this.interactive(cx) {
                     return;
                 }
                 this.shell.update(cx, |shell, cx| {
@@ -251,7 +288,13 @@ impl Render for Shell {
                     }
                 });
             }))
+            .on_action(cx.listener(|this, _: &LockNow, _, cx| {
+                this.lock_now(cx);
+            }))
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
+                if !this.interactive(cx) {
+                    return;
+                }
                 this.header
                     .update(cx, |header, cx| header.focus_search(window, cx));
             }))
@@ -262,10 +305,11 @@ impl Render for Shell {
                         return;
                     }
                     // The file list is where the keyboard shortcuts of the content live.
-                    if this.shell.read(cx).screen() == Screen::Ready {
+                    let gated_now = this.gated(cx);
+                    if this.interactive(cx) {
                         let list = this.content.read(cx).list_focus(cx);
                         window.focus(&list, cx);
-                    } else {
+                    } else if !gated_now {
                         window.focus(&this.focus, cx);
                     }
                 }),
@@ -278,7 +322,9 @@ impl Render for Shell {
             .text_size(metrics::FONT_SIZE_BASE)
             .line_height(relative(metrics::LINE_HEIGHT))
             .map(|root| {
-                if ready {
+                if gated {
+                    root.child(self.lock_screen.clone())
+                } else if ready {
                     root.flex().child(self.sidebar.clone()).child(
                         div()
                             .flex()
@@ -292,7 +338,44 @@ impl Render for Shell {
                     root.child(self.welcome.clone())
                 }
             })
+            .child(input_probe(activity))
             .child(self.dialogs.clone())
             .children(resize_borders())
+    }
+}
+
+impl Shell {
+    /// Whether the active account is locked, or not known yet, so the lock
+    /// screen takes the place of the file manager.
+    fn gated(&self, cx: &App) -> bool {
+        self.shell.read(cx).screen() == Screen::Ready
+            && self
+                .accounts
+                .read(cx)
+                .active_id()
+                .is_some_and(|id| self.lock.read(cx).hides(id))
+    }
+
+    /// Whether the file manager is on screen and may be operated.
+    fn interactive(&self, cx: &App) -> bool {
+        self.shell.read(cx).screen() == Screen::Ready && !self.gated(cx)
+    }
+
+    /// Locks the active account, or opens its security settings when it has
+    /// no lock yet.
+    fn lock_now(&mut self, cx: &mut Context<Self>) {
+        let shell = self.shell.clone();
+        self.lock.update(cx, |lock, cx| lock.lock_now(&shell, cx));
+    }
+
+    /// Forgets what the window said about the account that just locked: the
+    /// open dialog, menus and notices, so none of it is there on return.
+    fn forget_overlays(&mut self, cx: &mut Context<Self>) {
+        self.shell.update(cx, |shell, cx| {
+            shell.close_dialog(cx);
+            shell.close_popovers(cx);
+        });
+        self.drive
+            .update(cx, |drive, cx| drive.forget_transient(cx));
     }
 }

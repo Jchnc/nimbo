@@ -53,3 +53,95 @@ pub fn latency() -> Option<std::time::Duration> {
     let millis = std::env::var(LATENCY_VAR).ok()?.trim().parse().ok()?;
     Some(std::time::Duration::from_millis(millis))
 }
+
+const LOCK_VAR: &str = "NIMBO_FAKE_LOCK";
+
+/// The in-memory lock backend of fixture runs, set up from
+/// `NIMBO_FAKE_LOCK`, a comma-separated list of:
+///
+/// * `locked`: the fixture accounts start with App Lock on and locked, so the
+///   run opens on the lock screen (the second one stays open);
+/// * `unlocked`: they start with App Lock on and open;
+/// * `bio=cancel` / `bio=none`: the pretend biometric prompt is dismissed, or
+///   the machine has no sensor;
+/// * `fast`: no simulated delays;
+/// * `offer`: the run opens with the offer to protect the account.
+///
+/// Without the variable the accounts start with App Lock off. Any password
+/// but the one in [`crate::lock::fake::PASSWORD`] is wrong. `None` outside
+/// fixture runs: a fake lock must never guard real accounts.
+pub fn lock_service() -> Option<std::sync::Arc<dyn crate::lock::LockService>> {
+    use crate::lock::fake::{BiometricMode, Delays, FakeLockService};
+
+    db_path()?;
+    let setting = std::env::var(LOCK_VAR).unwrap_or_default();
+    let has = |token: &str| setting.split(',').any(|part| part.trim() == token);
+    let biometric = if has("bio=none") {
+        BiometricMode::Missing
+    } else if has("bio=cancel") {
+        BiometricMode::Cancels
+    } else {
+        BiometricMode::Works
+    };
+    let delays = if has("fast") {
+        Delays::NONE
+    } else {
+        Delays::DEMO
+    };
+    let mut service = FakeLockService::new(biometric, delays);
+    if has("locked") || has("unlocked") {
+        let accounts = accounts();
+        for (index, account) in accounts.iter().enumerate() {
+            // The first account is the one the run opens on.
+            service = service.with_enabled(account.id.clone(), has("locked") && index == 0);
+        }
+    }
+    Some(std::sync::Arc::new(service))
+}
+
+const ACCOUNTS_VAR: &str = "NIMBO_FIXTURE_ACCOUNTS";
+
+/// The signed-in accounts of a fixture run: the one from [`account`] and,
+/// when `NIMBO_FIXTURE_ACCOUNTS` is 2, a second one that shows the same data.
+/// Two accounts make the account menu and the lock screen's switcher visible.
+pub fn accounts() -> Vec<Account> {
+    let mut accounts = vec![account()];
+    if std::env::var(ACCOUNTS_VAR).is_ok_and(|count| count.trim() == "2") {
+        accounts.push(Account {
+            id: AccountId::new("fixture-2"),
+            name: "Ana M.".to_owned(),
+            email: "ana@gmail.com".to_owned(),
+            avatar_url: None,
+        });
+    }
+    accounts
+}
+
+const THEME_VAR: &str = "NIMBO_FIXTURE_THEME";
+const ACCENT_VAR: &str = "NIMBO_FIXTURE_ACCENT";
+
+/// Fixture runs can pick the theme and accent with `NIMBO_FIXTURE_THEME` and
+/// `NIMBO_FIXTURE_ACCENT` (their ids), so a screenshot of each theme needs
+/// no change to the user's settings. Only the in-memory config changes;
+/// nothing is saved unless the appearance is changed from the interface.
+pub fn themed(mut config: nimbo_config::Config) -> nimbo_config::Config {
+    if db_path().is_none() {
+        return config;
+    }
+    if let Ok(theme) = std::env::var(THEME_VAR) {
+        config.appearance.theme = theme;
+    }
+    if let Ok(accent) = std::env::var(ACCENT_VAR) {
+        config.appearance.accent = accent;
+    }
+    config
+}
+
+/// Whether `NIMBO_FAKE_LOCK` has the `offer` token: the run opens with the
+/// "Protect this account" offer that follows a first sign-in.
+pub fn offers_protection() -> bool {
+    std::env::var(LOCK_VAR)
+        .unwrap_or_default()
+        .split(',')
+        .any(|part| part.trim() == "offer")
+}

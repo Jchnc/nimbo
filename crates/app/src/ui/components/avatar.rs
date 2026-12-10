@@ -30,6 +30,20 @@ impl Avatar {
         self
     }
 
+    /// The variant of the lock screen.
+    pub fn lock(mut self) -> Self {
+        self.size = metrics::AVATAR_SIZE_LOCK;
+        self.font_size = metrics::AVATAR_FONT_SIZE_LOCK;
+        self
+    }
+
+    /// The small variant of the lock screen's account switcher.
+    pub fn switcher(mut self) -> Self {
+        self.size = metrics::AVATAR_SIZE_SWITCHER;
+        self.font_size = metrics::AVATAR_FONT_SIZE_SWITCHER;
+        self
+    }
+
     /// The variant of the account menu rows.
     pub fn menu(mut self) -> Self {
         self.size = metrics::AVATAR_SIZE_MENU;

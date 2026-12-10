@@ -11,6 +11,7 @@ toggle_details = ["secondary-i"]
 go_back = ["alt-left"]
 go_forward = ["alt-right"]
 refresh = ["f5"]
+lock_now = ["secondary-shift-l"]   # lock the account on screen, or open its security settings
 dismiss = ["escape"]            # clear selection, close menus, cancel drag
 
 [list]

@@ -14,6 +14,7 @@ use tokio::sync::mpsc;
 use crate::account_services::{AccountServices, ActiveAccount, OpenError, OpenParams, Source};
 use crate::accounts::{Account, AccountCommand, AccountsModel};
 use crate::drive_model::DriveModel;
+use crate::lock::{LockEvent, LockModel};
 use crate::services::Services;
 use crate::state::{Dialog, Screen, ShellState, SignInFailure};
 use crate::state_store::StateStore;
@@ -24,6 +25,7 @@ pub struct Session {
     shell: Entity<ShellState>,
     accounts: Entity<AccountsModel>,
     drive: Entity<DriveModel>,
+    lock: Entity<LockModel>,
     auth: Option<AuthManager>,
     /// Cancels the sign-in that waits for the browser, if any.
     sign_in: Option<CancellationToken>,
@@ -36,7 +38,11 @@ pub struct Session {
     notified_expired: HashSet<AccountId>,
     /// Lets the token adapters of the services report an expired session.
     expired_tx: mpsc::UnboundedSender<AccountId>,
+    /// The database a fixture run serves every account from.
+    #[cfg(debug_assertions)]
+    fixture: Option<std::path::PathBuf>,
     _commands: Subscription,
+    _lock_events: Subscription,
     _expired: Task<()>,
 }
 
@@ -45,11 +51,15 @@ impl Session {
         shell: Entity<ShellState>,
         accounts: Entity<AccountsModel>,
         drive: Entity<DriveModel>,
+        lock: Entity<LockModel>,
         cx: &mut Context<Self>,
     ) -> Self {
         let auth = cx.global::<Services>().auth().cloned();
         let commands = cx.subscribe(&accounts, |this, _, command: &AccountCommand, cx| {
             this.handle(command, cx);
+        });
+        let lock_events = cx.subscribe(&lock, |this, _, event: &LockEvent, cx| {
+            this.lock_event(event, cx)
         });
         let (expired_tx, mut expired_rx) = mpsc::unbounded_channel();
         let expired = cx.spawn(async move |this, cx| {
@@ -66,13 +76,17 @@ impl Session {
             shell,
             accounts,
             drive,
+            lock,
             auth,
             sign_in: None,
             current: None,
             opening: 0,
             notified_expired: HashSet::new(),
             expired_tx,
+            #[cfg(debug_assertions)]
+            fixture: None,
             _commands: commands,
+            _lock_events: lock_events,
             _expired: expired,
         };
         session.start(cx);
@@ -178,12 +192,39 @@ impl Session {
             };
             shell.set_screen(screen, cx);
         });
-        if self.current == active {
+        self.reconcile(cx);
+    }
+
+    /// Opens the services of the active account when it may be read and
+    /// closes them when it may not: while its lock screen is up without a key,
+    /// or while its cache is being rewritten.
+    fn reconcile(&mut self, cx: &mut Context<Self>) {
+        let wanted = self
+            .accounts
+            .read(cx)
+            .active_id()
+            .filter(|id| self.lock.read(cx).allows_services(id))
+            .cloned();
+        if self.current == wanted {
             return;
         }
         self.teardown(cx);
-        if let Some(id) = active {
+        if let Some(id) = wanted {
             self.activate(id, cx);
+        }
+    }
+
+    /// Follows what the lock model decides about the accounts' services.
+    fn lock_event(&mut self, event: &LockEvent, cx: &mut Context<Self>) {
+        match event {
+            LockEvent::Changed(_) => self.reconcile(cx),
+            LockEvent::Locked(_) => {}
+            LockEvent::Reset(id) => {
+                // Its local data is gone: sign it out, then ask to sign in again.
+                self.sign_out(id.clone(), cx);
+                self.shell
+                    .update(cx, |shell, cx| shell.show_dialog(Dialog::LockWiped, cx));
+            }
         }
     }
 
@@ -202,6 +243,11 @@ impl Session {
 
     /// Starts the services of a signed-in account on the runtime.
     fn activate(&mut self, id: AccountId, cx: &mut Context<Self>) {
+        #[cfg(debug_assertions)]
+        if let Some(path) = self.fixture.clone() {
+            self.activate_fixture(id, path, cx);
+            return;
+        }
         let Some(auth) = self.auth.clone() else {
             return;
         };
@@ -263,13 +309,29 @@ impl Session {
     /// Opens the cache at `path` as a signed-in account, for development.
     #[cfg(debug_assertions)]
     fn start_fixture(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
-        let account = crate::dev_fixture::account();
-        let id = account.id.clone();
-        self.accounts.update(cx, |model, cx| {
-            model.set(vec![account], Some(id.clone()), cx)
-        });
+        let accounts = crate::dev_fixture::accounts();
+        let Some(id) = accounts.first().map(|account| account.id.clone()) else {
+            return;
+        };
+        self.accounts
+            .update(cx, |model, cx| model.set(accounts, Some(id.clone()), cx));
         self.shell
             .update(cx, |shell, cx| shell.set_screen(Screen::Ready, cx));
+        self.fixture = Some(path);
+        self.reconcile(cx);
+        if crate::dev_fixture::offers_protection() {
+            self.offer_protection(id, cx);
+        }
+    }
+
+    /// Opens the fixture database as account `id`.
+    #[cfg(debug_assertions)]
+    fn activate_fixture(
+        &mut self,
+        id: AccountId,
+        path: std::path::PathBuf,
+        cx: &mut Context<Self>,
+    ) {
         let env = cx.env();
         let params = OpenParams {
             cache_path: path,
@@ -374,8 +436,44 @@ impl Session {
     fn signed_in(&mut self, cx: &mut Context<Self>) {
         tracing::info!("signed in");
         self.notified_expired.clear();
+        let before: HashSet<AccountId> = self
+            .accounts
+            .read(cx)
+            .accounts()
+            .iter()
+            .map(|account| account.id.clone())
+            .collect();
         self.sync_accounts(cx);
         self.show_active(cx);
+        let added = self
+            .accounts
+            .read(cx)
+            .accounts()
+            .iter()
+            .find(|account| !before.contains(&account.id))
+            .map(|account| account.id.clone());
+        if let Some(id) = added {
+            self.offer_protection(id, cx);
+        }
+    }
+
+    /// After a first sign-in, offers once to protect the account with App
+    /// Lock. A dialog already on screen is not replaced, and an answer is
+    /// remembered so the offer never comes back.
+    fn offer_protection(&mut self, id: AccountId, cx: &mut Context<Self>) {
+        let lock = self.lock.read(cx);
+        let dismissed = StateStore::get(cx)
+            .lock
+            .get(id.as_str())
+            .is_some_and(|prefs| prefs.offer_dismissed);
+        if !lock.available() || lock.is_enabled(&id) || dismissed {
+            return;
+        }
+        self.shell.update(cx, |shell, cx| {
+            if shell.dialog().is_none() {
+                shell.show_dialog(Dialog::ProtectOffer { account: id }, cx);
+            }
+        });
     }
 
     fn sign_in_failed(&mut self, error: &AuthError, cx: &mut Context<Self>) {

@@ -38,6 +38,12 @@ pub enum PaletteCommand {
     /// An accent by id.
     Accent(String),
     EmptyTrash,
+    /// Lock the account on screen.
+    LockNow,
+    /// Lock every account that has App Lock on.
+    LockAll,
+    /// Open the security settings of the account on screen.
+    Security,
 }
 
 impl PaletteCommand {
@@ -54,6 +60,9 @@ impl PaletteCommand {
             Self::Theme(id) => format!("theme:{id}"),
             Self::Accent(id) => format!("accent:{id}"),
             Self::EmptyTrash => "empty_trash".into(),
+            Self::LockNow => "lock_now".into(),
+            Self::LockAll => "lock_all".into(),
+            Self::Security => "security".into(),
         }
     }
 }

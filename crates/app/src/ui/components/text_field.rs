@@ -1,6 +1,6 @@
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, Focusable as _, Window, div};
+use gpui_kit::{AnyElement, App, Entity, Focusable as _, Window, div};
 
 use super::ring;
 use crate::theme::EnvExt;
@@ -11,13 +11,23 @@ use crate::ui::metrics;
 #[derive(IntoElement)]
 pub struct TextField {
     state: Entity<InputState>,
+    trailing: Option<AnyElement>,
 }
 
 impl TextField {
     pub fn new(state: &Entity<InputState>) -> Self {
         Self {
             state: state.clone(),
+            trailing: None,
         }
+    }
+}
+
+impl TextField {
+    /// Puts `element`, such as a reveal button, at the right end of the box.
+    pub fn trailing(mut self, element: impl IntoElement) -> Self {
+        self.trailing = Some(element.into_any_element());
+        self
     }
 }
 
@@ -56,5 +66,6 @@ impl RenderOnce for TextField {
                         .text_size(metrics::FONT_SIZE_BASE),
                 ),
             )
+            .children(self.trailing)
     }
 }

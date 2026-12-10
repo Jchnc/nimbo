@@ -22,7 +22,7 @@ pub use app_meta::AppMeta;
 pub use catalog::Catalog;
 pub use color::{ColorParseError, Rgba};
 pub use config::{
-    Appearance, Auth, Config, Export, Layout, Loading, Logging, Navigation, OAuth, Runtime,
+    Appearance, Auth, Config, Export, Layout, Loading, Lock, Logging, Navigation, OAuth, Runtime,
     StateSettings, SyncSettings, Transfers, Ui, Updates, ViewMode,
 };
 pub use error::{Error, Result};
@@ -30,8 +30,8 @@ pub use i18n::I18n;
 pub use keymap::{Binding, Keymap};
 pub use palette::Palette;
 pub use session_state::{
-    AccountState, Rect, STATE_FILE, SavedView, SessionState, SortColumn, SortDir, SortState,
-    WindowLimits, WindowState,
+    AccountState, LockPrefs, Rect, STATE_FILE, SavedView, SessionState, SortColumn, SortDir,
+    SortState, WindowLimits, WindowState,
 };
 pub use theme::{
     FileTypeColors, FileTypePalette, ShadowLayer, Theme, ThemeColors, ThemeKind, ThemePreview,

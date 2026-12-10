@@ -84,3 +84,12 @@ plan_timeout_s = 30         # how long the drop target waits for the list of fil
 [cleanup]                   # the "Free up space" view
 largest_limit = 200         # largest files listed
 duplicate_groups_limit = 200 # duplicate groups listed, biggest reclaimable size first
+
+[lock]                      # App Lock defaults; an account can override most of them in "Security and lock"
+idle_minutes = 5            # lock an account after this long without input in the window (1 to 1440)
+lock_on_os_lock = true      # also lock when the OS locks the session or the computer goes to sleep
+lock_on_minimize = false    # lock when the window is minimized
+strict = false              # locking drops the key and stops syncing; off keeps syncing while locked
+min_password_length = 8     # shortest App Lock password accepted (4 to 128)
+wipe_after_failures = 0     # erase an account's local data after this many failed unlocks in a row; 0 = off, else 3 to 100
+hide_email = false          # leave the email address off the lock screen
