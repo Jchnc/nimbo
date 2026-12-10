@@ -99,3 +99,61 @@ impl DriveModel {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use nimbo_config::SavedView;
+    use nimbo_core::{FOLDER_MIME, FileEntry};
+
+    use super::*;
+
+    fn db_with(folders: &[(&str, bool)]) -> (tempfile::TempDir, CacheDb) {
+        let dir = tempfile::tempdir().unwrap();
+        let db = CacheDb::open(&dir.path().join("cache.db")).unwrap();
+        let entries: Vec<FileEntry> = folders
+            .iter()
+            .map(|(id, trashed)| {
+                let mut entry = FileEntry::new(*id, *id, FOLDER_MIME);
+                entry.trashed = *trashed;
+                entry
+            })
+            .collect();
+        db.upsert_files(&entries).unwrap();
+        (dir, db)
+    }
+
+    fn saved(view: SavedView, expanded: &[&str]) -> AccountState {
+        AccountState {
+            view,
+            expanded: expanded.iter().map(|id| (*id).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn a_cached_folder_is_reopened_with_its_unfolded_parents() {
+        let (_dir, db) = db_with(&[("a", false), ("b", false)]);
+        let place = read_place(
+            &db,
+            &saved(SavedView::Folder("b".into()), &["a", "gone", "b"]),
+        );
+        assert_eq!(place.view, View::Folder(FileId::new("b")));
+        assert_eq!(place.expanded, [FileId::new("a"), FileId::new("b")]);
+    }
+
+    #[test]
+    fn a_missing_or_trashed_folder_falls_back_to_my_drive() {
+        let (_dir, db) = db_with(&[("old", true)]);
+        for id in ["old", "never-cached"] {
+            let place = read_place(&db, &saved(SavedView::Folder(id.into()), &["old"]));
+            assert_eq!(place.view, View::MyDriveRoot, "{id}");
+            assert!(place.expanded.is_empty());
+        }
+    }
+
+    #[test]
+    fn special_views_are_kept() {
+        let (_dir, db) = db_with(&[]);
+        let place = read_place(&db, &saved(SavedView::Starred, &[]));
+        assert_eq!(place.view, View::Starred);
+    }
+}
