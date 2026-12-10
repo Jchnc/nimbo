@@ -20,7 +20,7 @@ pub use entry::FileEntry;
 pub use file_type::FileType;
 pub use filter::FileFilter;
 pub use format::{DayRelation, Eta, FormattedSize, SizeUnit, day_relation, eta, format_size};
-pub use fuzzy::{fold, fuzzy_score, score as fuzzy_score_folded};
+pub use fuzzy::{Matcher, fold, fuzzy_score, score as fuzzy_score_folded};
 pub use id::{AccountId, DriveId, FileId};
 pub use kind::{FOLDER_MIME, FileKind, extension_label};
 pub use search_filters::{DatePreset, EntryFilters, OwnerFilter, ResolvedFilters};

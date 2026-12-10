@@ -6,13 +6,17 @@ use std::collections::HashMap;
 
 use nimbo_cache::FolderRow;
 use nimbo_config::ViewMode;
-use nimbo_core::{AccountId, FileId, View, fold, fuzzy_score_folded};
+use nimbo_core::{AccountId, FileId, Matcher, View, fold, fuzzy_score_folded};
 
 /// How a folder's own name weighs against its path when both match.
 const NAME_WEIGHT: u32 = 2;
 /// Score added to the most recent entry; each older one gets less.
 const RECENT_BONUS: u32 = 400;
 const RECENT_BONUS_STEP: u32 = 25;
+/// Below this many folders a search runs on one thread.
+const PARALLEL_THRESHOLD: usize = 4096;
+/// Most threads one search uses.
+const MAX_SEARCH_THREADS: usize = 8;
 /// Marks a path whose upper folders are not cached.
 const UNKNOWN_ANCESTORS: &str = "…";
 const PATH_SEPARATOR: &str = "/";
@@ -161,21 +165,7 @@ impl FolderIndex {
         if words.is_empty() || limit == 0 {
             return Vec::new();
         }
-        let mut scored: Vec<(u32, usize)> = self
-            .candidates
-            .iter()
-            .enumerate()
-            .filter_map(|(index, candidate)| {
-                let mut total = 0;
-                for word in &words {
-                    let by_name = fuzzy_score_folded(word, &candidate.name_folded)
-                        .map(|score| score * NAME_WEIGHT);
-                    let by_path = fuzzy_score_folded(word, &candidate.path_folded);
-                    total += by_name.max(by_path)?;
-                }
-                Some((total, index))
-            })
-            .collect();
+        let mut scored = self.score_all(&words);
         let order = |a: &(u32, usize), b: &(u32, usize)| {
             b.0.cmp(&a.0).then_with(|| {
                 let (a, b) = (&self.candidates[a.1], &self.candidates[b.1]);
@@ -195,6 +185,55 @@ impl FolderIndex {
             .map(|(score, index)| hit_of(&self.candidates[index], score))
             .collect()
     }
+}
+
+impl FolderIndex {
+    /// The score of every folder that matches all of `words`, with its
+    /// position. Large indexes are split across threads.
+    fn score_all(&self, words: &[Vec<char>]) -> Vec<(u32, usize)> {
+        let threads = if self.candidates.len() < PARALLEL_THRESHOLD {
+            1
+        } else {
+            std::thread::available_parallelism()
+                .map_or(1, usize::from)
+                .min(MAX_SEARCH_THREADS)
+        };
+        let chunk = self.candidates.len().div_ceil(threads).max(1);
+        std::thread::scope(|scope| {
+            let workers: Vec<_> = self
+                .candidates
+                .chunks(chunk)
+                .enumerate()
+                .map(|(number, part)| scope.spawn(move || score_chunk(part, number * chunk, words)))
+                .collect();
+            workers
+                .into_iter()
+                .flat_map(|worker| worker.join().unwrap_or_default())
+                .collect()
+        })
+    }
+}
+
+fn score_chunk(part: &[Candidate], offset: usize, words: &[Vec<char>]) -> Vec<(u32, usize)> {
+    let mut matcher = Matcher::new();
+    let mut scored = Vec::new();
+    'candidates: for (position, candidate) in part.iter().enumerate() {
+        let mut total = 0;
+        for word in words {
+            // A name that matches almost always beats the same word matched
+            // in the longer path, so the path is only tried when it does not.
+            let score = match matcher.score(word, &candidate.name_folded) {
+                Some(score) => score * NAME_WEIGHT,
+                None => match matcher.score(word, &candidate.path_folded) {
+                    Some(score) => score,
+                    None => continue 'candidates,
+                },
+            };
+            total += score;
+        }
+        scored.push((total, offset + position));
+    }
+    scored
 }
 
 fn hit_of(candidate: &Candidate, score: u32) -> FolderHit {

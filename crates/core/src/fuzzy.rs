@@ -42,74 +42,128 @@ fn is_separator(c: char) -> bool {
     !c.is_alphanumeric()
 }
 
-/// How well `query` matches `text`, both already [`fold`]ed; `None` when the
-/// query's letters do not appear in order. An empty query matches with 0.
-pub fn score(query: &[char], text: &[char]) -> Option<u32> {
-    if query.is_empty() {
-        return Some(0);
-    }
-    if !is_subsequence(query, text) {
-        return None;
-    }
-    let mut previous = vec![NO_MATCH; text.len()];
-    let mut current = vec![NO_MATCH; text.len()];
-    for (i, &wanted) in query.iter().enumerate() {
-        // Best score of a match of the first `i` letters that ended at least
-        // two letters before the current position, minus the gap so far.
-        let mut gapped = NO_MATCH;
-        for (j, &letter) in text.iter().enumerate() {
-            if j >= 2 {
-                gapped = gapped.max(previous[j - 2]).saturating_sub(GAP);
-            } else {
-                gapped = NO_MATCH;
-            }
-            current[j] = NO_MATCH;
-            if letter != wanted {
-                continue;
-            }
-            let bonus = if j == 0 {
-                AT_START
-            } else if is_separator(text[j - 1]) {
-                AT_WORD
-            } else {
-                0
-            };
-            let base = MATCH + bonus;
-            let best = if i == 0 {
-                base - (j as i32).min(LEAD_CAP)
-            } else {
-                let joined = if j > 0 && previous[j - 1] > NO_MATCH {
-                    previous[j - 1] + CONSECUTIVE
-                } else {
-                    NO_MATCH
-                };
-                let skipped = gapped;
-                let from = joined.max(skipped);
-                if from <= NO_MATCH {
-                    continue;
-                }
-                from + base
-            };
-            current[j] = best;
-        }
-        std::mem::swap(&mut previous, &mut current);
-    }
-    let best = previous.iter().copied().max().filter(|&s| s > NO_MATCH)?;
-    let length_cost = i32::try_from(text.len() / LENGTH_DIVISOR).unwrap_or(i32::MAX);
-    Some(u32::try_from((best - length_cost).max(1)).unwrap_or(1))
+/// Scores texts against queries, reusing its buffers between calls so that
+/// matching tens of thousands of names allocates nothing per name.
+#[derive(Debug, Default)]
+pub struct Matcher {
+    previous: Vec<i32>,
+    current: Vec<i32>,
+    /// Where each query letter can first match, scanning forward.
+    first: Vec<usize>,
+    /// Where each query letter can last match, scanning backward.
+    last: Vec<usize>,
 }
 
-fn is_subsequence(query: &[char], text: &[char]) -> bool {
-    let mut wanted = query.iter();
-    let mut next = wanted.next();
-    for letter in text {
-        match next {
-            Some(want) if want == letter => next = wanted.next(),
-            Some(_) => {}
-            None => break,
-        }
+impl Matcher {
+    pub fn new() -> Self {
+        Self::default()
     }
-    next.is_none()
+
+    /// How well `query` matches `text`, both already [`fold`]ed; `None`
+    /// when the query's letters do not appear in order. An empty query
+    /// matches with 0.
+    pub fn score(&mut self, query: &[char], text: &[char]) -> Option<u32> {
+        if query.is_empty() {
+            return Some(0);
+        }
+        if !self.bounds(query, text) {
+            return None;
+        }
+        self.previous.clear();
+        self.previous.resize(text.len(), NO_MATCH);
+        for (i, &wanted) in query.iter().enumerate() {
+            self.current.clear();
+            self.current.resize(text.len(), NO_MATCH);
+            // The row can only hold matches between the earliest and the
+            // latest place this letter can go; the scan starts right after
+            // the earliest match of the previous letter.
+            let start = if i == 0 {
+                self.first[0]
+            } else {
+                self.first[i - 1] + 1
+            };
+            // Best score of a match of the first `i` letters that ended at
+            // least two letters before `j`, minus the gap so far.
+            let mut gapped = NO_MATCH;
+            for j in start..=self.last[i] {
+                if j >= 2 {
+                    gapped = gapped.max(self.previous[j - 2]).saturating_sub(GAP);
+                }
+                if text[j] != wanted {
+                    continue;
+                }
+                let bonus = if j == 0 {
+                    AT_START
+                } else if is_separator(text[j - 1]) {
+                    AT_WORD
+                } else {
+                    0
+                };
+                let base = MATCH + bonus;
+                self.current[j] = if i == 0 {
+                    base - (j as i32).min(LEAD_CAP)
+                } else {
+                    let joined = if j > 0 && self.previous[j - 1] > NO_MATCH {
+                        self.previous[j - 1] + CONSECUTIVE
+                    } else {
+                        NO_MATCH
+                    };
+                    let from = joined.max(gapped);
+                    if from <= NO_MATCH {
+                        continue;
+                    }
+                    from + base
+                };
+            }
+            std::mem::swap(&mut self.previous, &mut self.current);
+        }
+        let best = self
+            .previous
+            .iter()
+            .copied()
+            .max()
+            .filter(|&score| score > NO_MATCH)?;
+        let length_cost = i32::try_from(text.len() / LENGTH_DIVISOR).unwrap_or(i32::MAX);
+        Some(u32::try_from((best - length_cost).max(1)).unwrap_or(1))
+    }
+
+    /// Fills `first` and `last`; false when `query` is not a subsequence of
+    /// `text`.
+    fn bounds(&mut self, query: &[char], text: &[char]) -> bool {
+        self.first.clear();
+        let mut wanted = query.iter().peekable();
+        for (position, letter) in text.iter().enumerate() {
+            match wanted.peek() {
+                Some(want) if *want == letter => {
+                    self.first.push(position);
+                    wanted.next();
+                }
+                Some(_) => {}
+                None => break,
+            }
+        }
+        if self.first.len() < query.len() {
+            return false;
+        }
+        self.last.clear();
+        self.last.resize(query.len(), 0);
+        let mut index = query.len();
+        for (position, letter) in text.iter().enumerate().rev() {
+            if index == 0 {
+                break;
+            }
+            if query[index - 1] == *letter {
+                index -= 1;
+                self.last[index] = position;
+            }
+        }
+        true
+    }
+}
+
+/// [`Matcher::score`] with buffers of its own, for one-off matches.
+pub fn score(query: &[char], text: &[char]) -> Option<u32> {
+    Matcher::new().score(query, text)
 }
 
 /// Convenience over [`score`] for text that is not folded yet.
@@ -165,6 +219,21 @@ mod tests {
         let short = fuzzy_score("doc", "Docs").unwrap();
         let long = fuzzy_score("doc", "Docs of the whole company, 2019 to 2024").unwrap();
         assert!(short > long);
+    }
+
+    #[test]
+    fn repeated_letters_need_distinct_positions() {
+        assert!(fuzzy_score("aaa", "banana").is_some());
+        assert!(fuzzy_score("aaaa", "banana").is_none());
+        assert!(fuzzy_score("nana", "banana").is_some());
+    }
+
+    #[test]
+    fn a_matcher_can_be_reused() {
+        let mut matcher = Matcher::new();
+        let first = matcher.score(&fold("pro"), &fold("Proyectos"));
+        matcher.score(&fold("x"), &fold("a long text without it"));
+        assert_eq!(matcher.score(&fold("pro"), &fold("Proyectos")), first);
     }
 
     #[test]
