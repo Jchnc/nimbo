@@ -202,3 +202,9 @@ pub const WELCOME_BUTTON_MARGIN_TOP: Pixels = px(6.);
 pub const OUTLINE_BUTTON_HEIGHT: Pixels = px(32.);
 pub const BUTTON_PADDING_X: Pixels = px(16.);
 pub const OUTLINE_BUTTON_PADDING_X: Pixels = px(14.);
+
+// Dialogs.
+pub const DIALOG_WIDTH: Pixels = px(420.);
+pub const DIALOG_PADDING: Pixels = px(20.);
+pub const DIALOG_GAP: Pixels = px(10.);
+pub const DIALOG_ACTIONS_MARGIN_TOP: Pixels = px(8.);

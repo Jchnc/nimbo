@@ -59,6 +59,25 @@ pub struct Workspace {
     pub pending_transfers: usize,
 }
 
+/// Why a sign-in attempt failed, as far as the user needs to know.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SignInFailure {
+    /// The user declined access on the consent screen.
+    Denied,
+    TimedOut,
+    Other,
+}
+
+/// A modal dialog over the window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Dialog {
+    /// Google rejected the stored session of this account.
+    SessionExpired {
+        email: String,
+    },
+    SignInFailed(SignInFailure),
+}
+
 /// Notifications for views that hold state of their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShellEvent {
@@ -81,6 +100,7 @@ pub struct ShellState {
     filter_counts: HashMap<FileFilter, usize>,
     details_open: bool,
     pending_transfers: usize,
+    dialog: Option<Dialog>,
 }
 
 impl EventEmitter<ShellEvent> for ShellState {}
@@ -101,11 +121,28 @@ impl ShellState {
             filter_counts: HashMap::new(),
             details_open,
             pending_transfers: 0,
+            dialog: None,
         }
     }
 
     pub fn screen(&self) -> Screen {
         self.screen
+    }
+
+    pub fn dialog(&self) -> Option<&Dialog> {
+        self.dialog.as_ref()
+    }
+
+    pub fn show_dialog(&mut self, dialog: Dialog, cx: &mut Context<Self>) {
+        self.dialog = Some(dialog);
+        self.popover = None;
+        cx.notify();
+    }
+
+    pub fn close_dialog(&mut self, cx: &mut Context<Self>) {
+        if self.dialog.take().is_some() {
+            cx.notify();
+        }
     }
 
     pub fn set_screen(&mut self, screen: Screen, cx: &mut Context<Self>) {

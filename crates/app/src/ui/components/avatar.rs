@@ -1,6 +1,7 @@
 use gpui_kit::prelude::*;
 use gpui_kit::{App, FontWeight, Pixels, SharedString, Window, div, img};
 
+use crate::avatars;
 use crate::theme::EnvExt;
 use crate::ui::metrics;
 
@@ -48,6 +49,10 @@ pub(crate) fn initials(name: &str) -> String {
 
 impl RenderOnce for Avatar {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let photo = self
+            .photo
+            .as_deref()
+            .and_then(|url| avatars::photo(url, cx));
         let colors = cx.env().colors();
         let initials = initials(&self.name);
         let fallback = {
@@ -71,9 +76,9 @@ impl RenderOnce for Avatar {
             .size(self.size)
             .rounded(metrics::RADIUS_FULL)
             .bg(colors.accent_soft)
-            .map(|avatar| match self.photo {
-                Some(url) => avatar.child(
-                    img(url.to_string())
+            .map(|avatar| match photo {
+                Some(image) => avatar.child(
+                    img(image)
                         .size_full()
                         .rounded(metrics::RADIUS_FULL)
                         .with_fallback(fallback.clone())

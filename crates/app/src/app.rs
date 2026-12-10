@@ -12,11 +12,12 @@ use crate::accounts::AccountsModel;
 use crate::actions::{self, Dismiss, FocusSearch, GoBack, GoForward, ToggleDetails};
 use crate::assets::{self, Assets};
 use crate::bootstrap::{self, Bootstrap};
-use crate::demo;
+use crate::services::Services;
+use crate::session::Session;
 use crate::state::{Screen, ShellState};
 use crate::theme::{self, Env, EnvExt};
 use crate::ui::metrics;
-use crate::views::{Content, Header, Sidebar, Welcome, resize_borders};
+use crate::views::{Content, Header, Sidebar, Welcome, dialog_layer, resize_borders};
 
 /// Starts the application and blocks until the last window closes.
 pub fn run() -> Result<()> {
@@ -35,7 +36,9 @@ fn start(env: Env, cx: &mut App) -> Result<()> {
     gpui_kit::init(cx);
     assets::register_fonts(cx)?;
     let keymap = env.keymap.clone();
+    let services = Services::new(&env)?;
     cx.set_global(env);
+    cx.set_global(services);
     theme::sync_component_theme(cx);
     actions::bind_keys(&keymap, cx);
     cx.on_window_closed(|cx, _| {
@@ -85,6 +88,8 @@ struct Shell {
     header: Entity<Header>,
     content: Entity<Content>,
     welcome: Entity<Welcome>,
+    accounts: Entity<AccountsModel>,
+    _session: Entity<Session>,
     focus: FocusHandle,
 }
 
@@ -93,7 +98,7 @@ impl Shell {
         let details_open = cx.env().config.layout.details_open;
         let shell = cx.new(|_| ShellState::new(details_open));
         let accounts = cx.new(|_| AccountsModel::default());
-        demo::install(&shell, &accounts, cx);
+        let session = cx.new(|cx| Session::new(shell.clone(), accounts.clone(), cx));
 
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -102,7 +107,9 @@ impl Shell {
             sidebar: cx.new(|cx| Sidebar::new(shell.clone(), accounts.clone(), cx)),
             header: cx.new(|cx| Header::new(shell.clone(), window, cx)),
             content: cx.new(|cx| Content::new(shell.clone(), cx)),
-            welcome: cx.new(|cx| Welcome::new(shell.clone(), accounts, window, cx)),
+            welcome: cx.new(|cx| Welcome::new(shell.clone(), accounts.clone(), window, cx)),
+            accounts,
+            _session: session,
             shell,
             focus,
         }
@@ -117,7 +124,13 @@ impl Render for Shell {
             .key_context("Shell")
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
-                this.shell.update(cx, |shell, cx| shell.close_popovers(cx));
+                this.shell.update(cx, |shell, cx| {
+                    if shell.dialog().is_some() {
+                        shell.close_dialog(cx);
+                    } else {
+                        shell.close_popovers(cx);
+                    }
+                });
             }))
             .on_action(cx.listener(|this, _: &ToggleDetails, _, cx| {
                 this.shell.update(cx, |shell, cx| shell.toggle_details(cx));
@@ -162,6 +175,7 @@ impl Render for Shell {
                     root.child(self.welcome.clone())
                 }
             })
+            .children(dialog_layer(&self.shell, &self.accounts, cx))
             .children(resize_borders())
     }
 }

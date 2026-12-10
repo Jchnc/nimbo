@@ -4,6 +4,7 @@ mod account_menu;
 mod appearance;
 mod content;
 mod details;
+mod dialog;
 mod header;
 mod menus;
 mod sidebar;
@@ -11,6 +12,7 @@ mod welcome;
 mod window_controls;
 
 pub use content::Content;
+pub use dialog::dialog_layer;
 pub use header::Header;
 pub use sidebar::Sidebar;
 pub use welcome::Welcome;
