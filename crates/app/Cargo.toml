@@ -1,0 +1,21 @@
+[package]
+name = "nimbo"
+description = "A fast, native Google Drive file manager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "nimbo"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit.workspace = true
+anyhow.workspace = true
+
+[lints]
+workspace = true

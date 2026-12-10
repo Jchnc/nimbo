@@ -1,0 +1,50 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/Jchnc/nimbo"
+authors = ["Jean Christopher"]
+publish = false
+
+[workspace.dependencies]
+# UI. gpui-kit pins a matching GPUI snapshot (gpui-pre =0.3.16) and gpui-component 0.13.0.
+gpui-kit = "=0.13.0"
+
+# Data
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+toml_edit = "0.23"
+jiff = "0.2"
+directories = "6"
+open = "5"
+
+# Errors and logging
+thiserror = "2"
+anyhow = "1"
+
+# Testing
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[profile.dev.package."*"]
+opt-level = 2
