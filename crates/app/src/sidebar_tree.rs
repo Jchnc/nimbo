@@ -77,6 +77,16 @@ impl SidebarTree {
         self.expanded.iter().cloned().collect()
     }
 
+    /// Unfolds `ids`, as remembered from the previous launch.
+    pub fn restore(&mut self, ids: impl IntoIterator<Item = FileId>) {
+        self.expanded.extend(ids);
+    }
+
+    /// Whether the subfolders of some folder are being read.
+    pub fn is_loading(&self) -> bool {
+        !self.loading.is_empty()
+    }
+
     /// Gives up reading the subfolders of `id`.
     pub fn stop_loading(&mut self, id: &FileId) {
         self.loading.remove(id);
@@ -275,6 +285,14 @@ mod tests {
         tree.toggle_section();
         assert!(tree.rows().is_empty());
         tree.toggle_section();
+        assert_eq!(shown(&tree).len(), 5);
+    }
+
+    #[test]
+    fn restored_folders_show_their_children_once_read() {
+        let mut tree = tree();
+        tree.restore([id("projects")]);
+        assert_eq!(tree.expanded(), [id("projects")]);
         assert_eq!(shown(&tree).len(), 5);
     }
 

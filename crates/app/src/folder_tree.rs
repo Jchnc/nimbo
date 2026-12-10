@@ -71,6 +71,11 @@ impl FolderTree {
         self.expanded.extend(ids);
     }
 
+    /// Whether the children of some folder are being read.
+    pub fn is_loading(&self) -> bool {
+        !self.loading.is_empty()
+    }
+
     /// Records that `id`'s children are being read.
     pub fn mark_loading(&mut self, id: FileId) {
         self.loading.insert(id);

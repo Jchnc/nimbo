@@ -25,6 +25,9 @@ pub struct Config {
     pub auth: Auth,
     pub export: Export,
     pub updates: Updates,
+    pub logging: Logging,
+    pub state: StateSettings,
+    pub loading: Loading,
     #[serde(default)]
     pub oauth: OAuth,
 }
@@ -166,6 +169,36 @@ pub struct Updates {
     pub check_interval_h: u64,
 }
 
+/// Log file retention.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Logging {
+    /// Daily log files kept on disk; older ones are deleted when a new one is
+    /// created.
+    pub retention_days: u32,
+}
+
+/// How the window and view state is remembered between launches.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StateSettings {
+    /// Quiet time after the last change before `state.toml` is written, in
+    /// milliseconds.
+    pub save_debounce_ms: u64,
+}
+
+/// Timing of the loading placeholders.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Loading {
+    /// How long a load runs before a skeleton replaces the content, in
+    /// milliseconds; faster loads never show one.
+    pub skeleton_delay_ms: u64,
+    /// Least time a skeleton stays once shown, in milliseconds, so it does not
+    /// blink.
+    pub skeleton_min_ms: u64,
+}
+
 /// Optional OAuth client credentials overriding the build-time ones.
 #[derive(Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -273,6 +306,11 @@ impl Config {
             ),
             ("transfers.retry_base_ms", t.retry_base_ms),
             ("transfers.retry_max_ms", t.retry_max_ms),
+            (
+                "logging.retention_days",
+                u64::from(self.logging.retention_days),
+            ),
+            ("state.save_debounce_ms", self.state.save_debounce_ms),
         ];
         if let Some((key, _)) = positive.iter().find(|(_, value)| *value == 0) {
             return Err(Error::invalid(*key, "must be greater than zero"));
@@ -349,6 +387,10 @@ mod tests {
         assert_eq!(config.transfers.max_concurrent, 3);
         assert_eq!(config.transfers.download_dir(), None);
         assert_eq!(config.ui.toast_duration_ms, 4000);
+        assert_eq!(config.logging.retention_days, 7);
+        assert_eq!(config.state.save_debounce_ms, 500);
+        assert_eq!(config.loading.skeleton_delay_ms, 150);
+        assert_eq!(config.loading.skeleton_min_ms, 400);
         assert_eq!(config.oauth, OAuth::default());
     }
 
@@ -404,6 +446,8 @@ mod tests {
                 "transfers.retry_base_ms",
             ),
             ("[export]\ndocument = \"\"", "export.document"),
+            ("[logging]\nretention_days = 0", "logging.retention_days"),
+            ("[state]\nsave_debounce_ms = 0", "state.save_debounce_ms"),
         ] {
             let text = err_text(user);
             assert!(text.contains(key), "expected `{key}` in `{text}`");
@@ -427,6 +471,14 @@ mod tests {
         }
         let text = err_text("[layout]\nview_mode = \"mosaic\"");
         assert!(text.contains("mosaic"), "{text}");
+    }
+
+    #[test]
+    fn loading_timings_may_be_zero_to_disable_the_delay_or_the_minimum() {
+        let user = "[loading]\nskeleton_delay_ms = 0\nskeleton_min_ms = 0";
+        let config = Config::load(Some(user), None).unwrap();
+        assert_eq!(config.loading.skeleton_delay_ms, 0);
+        assert_eq!(config.loading.skeleton_min_ms, 0);
     }
 
     #[test]

@@ -6,6 +6,8 @@ use gpui_kit::{Context, Pixels, Point};
 use nimbo_config::ViewMode;
 use nimbo_core::{FileId, View};
 
+use crate::state_store::StateStore;
+
 /// Which top-level screen the window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -202,6 +204,8 @@ impl ShellState {
 
     pub fn toggle_details(&mut self, cx: &mut Context<Self>) {
         self.details_open = !self.details_open;
+        let open = self.details_open;
+        StateStore::update(cx, |state| state.details_open = Some(open));
         cx.notify();
     }
 

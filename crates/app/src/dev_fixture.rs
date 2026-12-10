@@ -43,3 +43,13 @@ pub fn quota() -> StorageQuota {
         usage_in_drive_trash: None,
     }
 }
+
+const LATENCY_VAR: &str = "NIMBO_DEBUG_LATENCY_MS";
+
+/// Artificial delay added to every job on the services runtime, to look at
+/// loading states that are normally too fast to see. Set `NIMBO_DEBUG_LATENCY_MS`
+/// to a number of milliseconds.
+pub fn latency() -> Option<std::time::Duration> {
+    let millis = std::env::var(LATENCY_VAR).ok()?.trim().parse().ok()?;
+    Some(std::time::Duration::from_millis(millis))
+}

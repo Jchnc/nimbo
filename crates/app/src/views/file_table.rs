@@ -26,7 +26,7 @@ use super::file_row::{RowContext, RowState, cell, file_row, row_height};
 use super::marquee::Marquee;
 use super::menus::SortMenu;
 use super::selection_bar::selection_bar;
-use super::skeleton::skeleton;
+use super::skeleton::{grid_skeleton, list_skeleton};
 use super::toast::{action_toast, load_error_toast};
 use crate::actions::{
     CursorDown, CursorEnd, CursorHome, CursorLeft, CursorPageDown, CursorPageUp, CursorRight,
@@ -39,6 +39,7 @@ use crate::dragging::DraggedEntries;
 use crate::drive_model::{DriveEvent, DriveModel, Status};
 use crate::geometry::Arrangement;
 use crate::list_nav::Step;
+use crate::loading::Phase;
 use crate::state::{Popover, ShellState};
 use crate::theme::{Colors, EnvExt};
 use crate::ui::components::{Button, Checkbox, Icon};
@@ -435,7 +436,7 @@ impl Render for FileTable {
         let list_width = self.marquee.read(cx).width();
         let list = self.list_frame(cx);
         let env = cx.env();
-        let (count, status, view, narrowed, selected) = {
+        let (count, status, view, narrowed, selected, phase) = {
             let drive = self.drive.read(cx);
             (
                 drive.entries().len(),
@@ -443,13 +444,20 @@ impl Render for FileTable {
                 drive.view().clone(),
                 drive.is_narrowed(),
                 drive.selection().len(),
+                drive.listing_phase(),
             )
         };
+        let skeleton_due = phase == Phase::Skeleton;
         let items = match arrangement {
             Arrangement::Rows { .. } => count,
             Arrangement::Grid(layout) => layout.row_count(count),
         };
-        let body = if count > 0 {
+        let body = if skeleton_due {
+            match arrangement {
+                Arrangement::Rows { .. } => list_skeleton(env, mode).into_any_element(),
+                Arrangement::Grid(layout) => grid_skeleton(env, layout).into_any_element(),
+            }
+        } else if count > 0 {
             uniform_list(
                 "file-rows",
                 items + spacer_rows(&arrangement),
@@ -463,7 +471,12 @@ impl Render for FileTable {
             .into_any_element()
         } else {
             match &status {
-                Status::Loading => skeleton(env).into_any_element(),
+                // The skeleton is not due yet: keep the space, draw nothing.
+                Status::Loading if phase == Phase::Waiting => div().into_any_element(),
+                Status::Loading => match arrangement {
+                    Arrangement::Rows { .. } => list_skeleton(env, mode).into_any_element(),
+                    Arrangement::Grid(layout) => grid_skeleton(env, layout).into_any_element(),
+                },
                 Status::Ready => empty_state(&view, narrowed, env),
                 Status::Failed(_) => div().into_any_element(),
             }
@@ -487,7 +500,8 @@ impl Render for FileTable {
             .child(Marquee::tracker(&marquee))
             .children(marquee.read(cx).overlay(env.colors()))
             .children(
-                (count > 0).then(|| Scrollbar::vertical(&self.scroll).mode(ScrollbarMode::Always)),
+                (count > 0 && !skeleton_due)
+                    .then(|| Scrollbar::vertical(&self.scroll).mode(ScrollbarMode::Always)),
             );
         let header = match mode {
             ViewMode::Grid => self.grid_toolbar(cx).into_any_element(),

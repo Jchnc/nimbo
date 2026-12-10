@@ -503,3 +503,27 @@ pub const GRID_NAME_LINE_HEIGHT: Pixels = px(18.);
 // Update notice in the sidebar footer
 pub const UPDATE_CARD_GAP: Pixels = px(8.);
 pub const UPDATE_CARD_PADDING: Pixels = px(10.);
+
+// Session state and loading placeholders
+/// How much of a restored window's title strip must be on a display, in both
+/// directions, for the window to be reachable.
+pub const WINDOW_MIN_VISIBLE: Pixels = px(120.);
+/// Cards per row of the grid skeleton are those of the real layout; this is
+/// how many rows of them stand in for the listing.
+pub const SKELETON_GRID_ROWS: usize = 3;
+/// Placeholder rows under a folder whose subfolders are being read, in the
+/// sidebar tree and in the move dialog.
+pub const SKELETON_TREE_ROWS: usize = 2;
+/// Placeholder rows of a whole tree that is still loading (the root level).
+pub const SKELETON_TREE_ROOT_ROWS: usize = 6;
+/// Widths of the name bar of a tree placeholder row, cycled by row.
+pub const SKELETON_TREE_WIDTHS: [f32; 4] = [0.55, 0.4, 0.65, 0.5];
+/// Placeholder rows of the people list of the share dialog.
+pub const SKELETON_PERSON_ROWS: usize = 2;
+pub const SKELETON_PERSON_NAME_SHARE: f32 = 0.45;
+pub const SKELETON_PERSON_ROLE_WIDTH: Pixels = px(56.);
+/// Width of the placeholder of a property value in the details panel.
+pub const SKELETON_VALUE_WIDTH: Pixels = px(88.);
+/// Width of the placeholder of the storage summary, as a share of the card.
+pub const SKELETON_STORAGE_TEXT_SHARE: f32 = 0.7;
+pub const SKELETON_GRID_NAME_SHARE: f32 = 0.6;

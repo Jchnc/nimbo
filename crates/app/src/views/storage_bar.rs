@@ -3,12 +3,14 @@
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyView, App, Context, FontWeight, Hsla, Pixels, Render, Window, div, px, relative,
+    AnyElement, AnyView, App, Context, FontWeight, Hsla, Pixels, Render, Window, div, px, relative,
 };
 use nimbo_core::FileType;
 
+use super::skeleton::{pulsing, text_bar};
 use crate::drive_model::DriveModel;
 use crate::format::{storage_percent, storage_size, storage_usage};
+use crate::loading::Phase;
 use crate::state::Storage;
 use crate::storage::{Segment, StorageCategory};
 use crate::theme::{Colors, EnvExt};
@@ -47,30 +49,60 @@ fn usage_bar(segments: &[Segment], height: Pixels, colors: &Colors) -> impl Into
         }))
 }
 
-/// The summary and bar for the account's quota; `None` while it is unknown.
-pub fn storage_block(drive: &DriveModel, cx: &App) -> Option<impl IntoElement> {
-    let storage = drive.quota()?;
+/// The summary and bar for the account's quota. While it is still being read
+/// a placeholder of the same size stands in (blank until its skeleton is due,
+/// so the footer does not move); `None` once it is known to be unavailable.
+pub fn storage_block(drive: &DriveModel, cx: &App) -> Option<AnyElement> {
+    let phase = drive.quota_phase();
+    match drive.quota() {
+        Some(storage) if phase != Phase::Skeleton => Some(usage_block(storage, drive, cx)),
+        _ if phase == Phase::Idle => None,
+        _ => Some(storage_skeleton(phase == Phase::Skeleton, cx)),
+    }
+}
+
+/// The card of the footer, shared by the real block and its placeholder.
+fn card() -> gpui_kit::Stateful<gpui_kit::Div> {
+    div()
+        .id("storage")
+        .flex()
+        .flex_col()
+        .gap(metrics::STORAGE_GAP)
+        .px(metrics::STORAGE_PADDING_X)
+        .py(metrics::STORAGE_PADDING_Y)
+        .rounded(metrics::RADIUS_CONTROL)
+        .text_size(metrics::FONT_SIZE_SMALL)
+}
+
+fn storage_skeleton(bars: bool, cx: &App) -> AnyElement {
+    let colors = cx.env().colors();
+    let track = div()
+        .h(metrics::STORAGE_BAR_HEIGHT)
+        .rounded(metrics::RADIUS_FULL)
+        .when(bars, |track| track.bg(colors.muted));
+    let content = card()
+        .child(text_bar(
+            colors,
+            relative(metrics::SKELETON_STORAGE_TEXT_SHARE),
+            bars,
+        ))
+        .child(track);
+    pulsing("skeleton-storage", content).into_any_element()
+}
+
+fn usage_block(storage: Storage, drive: &DriveModel, cx: &App) -> AnyElement {
     let segments = drive.storage_segments();
     let env = cx.env();
     let colors = env.colors().clone();
     let summary = storage_usage(&env.i18n, storage);
     let legend = Legend::new(storage, &segments, cx);
 
-    Some(
-        div()
-            .id("storage")
-            .flex()
-            .flex_col()
-            .gap(metrics::STORAGE_GAP)
-            .px(metrics::STORAGE_PADDING_X)
-            .py(metrics::STORAGE_PADDING_Y)
-            .rounded(metrics::RADIUS_CONTROL)
-            .text_size(metrics::FONT_SIZE_SMALL)
-            .text_color(colors.text2)
-            .child(div().truncate().child(summary))
-            .child(usage_bar(&segments, metrics::STORAGE_BAR_HEIGHT, &colors))
-            .tooltip(move |_, cx| AnyView::from(cx.new(|_| legend.clone()))),
-    )
+    card()
+        .text_color(colors.text2)
+        .child(div().truncate().child(summary))
+        .child(usage_bar(&segments, metrics::STORAGE_BAR_HEIGHT, &colors))
+        .tooltip(move |_, cx| AnyView::from(cx.new(|_| legend.clone())))
+        .into_any_element()
 }
 
 /// One category of the legend.

@@ -86,3 +86,31 @@ asserts both files have identical keys.
 OS-specific behavior (paths via `directories`, window controls versus native traffic lights,
 opening URLs, shortcut modifier) is confined to the `platform` crate and small `cfg` blocks in
 `app`. The code builds on Windows, Ubuntu and macOS in CI.
+
+## Session state
+
+`<config_dir>/state.toml` remembers what the user would expect to find again: window bounds and
+maximized flag, the active account, the last view or folder and the unfolded sidebar folders of each
+account, the details panel and the sort order. It holds identifiers and layout only, never
+credentials. The view mode stays in `config.toml`.
+
+The model, validation and atomic writing live in `nimbo-config` (`session_state`); the app keeps the
+in-memory copy in `state_store`, writes it debounced (`[state] save_debounce_ms`) on a background
+thread and flushes it on quit. A missing or corrupt file means defaults and a warning. Window bounds
+that no longer fit a display or the minimum size, an account that is gone, and a folder the cache no
+longer knows (or that is in the trash) fall back to the defaults, My Drive for the folder.
+
+Debug builds run against a fixture with a separate `state.fixture.toml`, so development never
+touches the state of real accounts.
+
+## Loading placeholders
+
+Every asynchronous load has a skeleton in the style of `views/skeleton.rs`, sized like the content
+that replaces it. `loading::Gate` decides when it shows: only after the load has run for
+`[loading] skeleton_delay_ms`, and then for at least `skeleton_min_ms`, so fast loads never flash
+and shown skeletons never blink. Where there is something to keep on screen (navigating to a cached
+folder) it stays until the new content arrives or the skeleton is due; where there is nothing (an
+account switch) the skeleton shows at once.
+
+In debug builds `NIMBO_DEBUG_LATENCY_MS` delays every job of the services runtime, which makes these
+states easy to look at against the fixture.

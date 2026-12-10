@@ -9,6 +9,16 @@ use crate::services::Services;
 use crate::snapshot;
 
 impl DriveModel {
+    /// Keeps the placeholder of the tree in step with the folders being read.
+    pub(super) fn sync_tree_loader(&mut self, cx: &mut Context<Self>) {
+        let loading = self.sidebar.is_loading();
+        if loading && !self.tree_loader.is_loading() {
+            self.tree_loader.begin(cx);
+        } else if !loading && self.tree_loader.is_loading() {
+            self.tree_loader.end(cx);
+        }
+    }
+
     /// Folds or unfolds the whole My Drive section.
     pub fn toggle_sidebar_section(&mut self, cx: &mut Context<Self>) {
         self.sidebar.toggle_section();
@@ -18,11 +28,13 @@ impl DriveModel {
     /// Expands or collapses a folder of the tree. Expanding shows what is
     /// known at once and reads the subfolders from the cache.
     pub fn toggle_sidebar_folder(&mut self, id: FileId, cx: &mut Context<Self>) {
-        if !self.sidebar.toggle(&id) {
-            cx.notify();
+        let expanding = self.sidebar.toggle(&id);
+        self.remember_place(cx);
+        self.sync_tree_loader(cx);
+        cx.notify();
+        if !expanding {
             return;
         }
-        cx.notify();
         let Some(account) = self.account.clone() else {
             return;
         };
@@ -46,6 +58,7 @@ impl DriveModel {
                         this.sidebar.stop_loading(&id);
                     }
                 }
+                this.sync_tree_loader(cx);
                 cx.notify();
             })
             .ok();
