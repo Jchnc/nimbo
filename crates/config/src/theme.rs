@@ -31,6 +31,8 @@ pub struct ThemeColors {
     pub on_inv: Rgba,
     pub inv_hover: Rgba,
     pub overlay: Rgba,
+    /// Dims the window behind a dialog.
+    pub backdrop: Rgba,
     pub success: Rgba,
     pub danger: Rgba,
 }

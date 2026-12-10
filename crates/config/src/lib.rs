@@ -20,7 +20,7 @@ pub use accent::{Accent, AccentColors, Accents, Derivation, Derived};
 pub use app_meta::AppMeta;
 pub use catalog::Catalog;
 pub use color::{ColorParseError, Rgba};
-pub use config::{Appearance, Config, Export, Layout, OAuth, SyncSettings, Transfers};
+pub use config::{Appearance, Auth, Config, Export, Layout, OAuth, SyncSettings, Transfers};
 pub use error::{Error, Result};
 pub use i18n::I18n;
 pub use keymap::{Binding, Keymap};

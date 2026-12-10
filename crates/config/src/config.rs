@@ -20,6 +20,7 @@ pub struct Config {
     pub layout: Layout,
     pub sync: SyncSettings,
     pub transfers: Transfers,
+    pub auth: Auth,
     pub export: Export,
     #[serde(default)]
     pub oauth: OAuth,
@@ -75,6 +76,16 @@ impl Transfers {
         let dir = self.default_download_dir.trim();
         (!dir.is_empty()).then(|| Path::new(dir))
     }
+}
+
+/// Sign-in and token refresh timing.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Auth {
+    /// Seconds to wait for the browser sign-in to complete.
+    pub sign_in_timeout_s: u64,
+    /// Seconds before expiry at which an access token counts as stale.
+    pub token_expiry_margin_s: u64,
 }
 
 /// Export formats for native Google files.
@@ -162,6 +173,7 @@ impl Config {
             ("layout.sidebar_width", u64::from(self.layout.sidebar_width)),
             ("layout.details_width", u64::from(self.layout.details_width)),
             ("sync.poll_interval_s", self.sync.poll_interval_s),
+            ("auth.sign_in_timeout_s", self.auth.sign_in_timeout_s),
             ("sync.page_size", u64::from(self.sync.page_size)),
             ("transfers.max_concurrent", u64::from(t.max_concurrent)),
             ("transfers.chunk_size_mb", u64::from(t.chunk_size_mb)),
