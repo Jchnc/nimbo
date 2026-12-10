@@ -42,6 +42,10 @@ pub struct SessionState {
     /// Per account, by account id.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub accounts: BTreeMap<String, AccountState>,
+    /// App Lock choices per account, by account id; absent values fall back
+    /// to the `[lock]` section of the configuration.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub lock: BTreeMap<String, LockPrefs>,
 }
 
 impl Default for SessionState {
@@ -53,6 +57,7 @@ impl Default for SessionState {
             sort: None,
             active_account: None,
             accounts: BTreeMap::new(),
+            lock: BTreeMap::new(),
         }
     }
 }
@@ -299,6 +304,37 @@ impl AccountState {
     }
 }
 
+/// What one account chose about App Lock, over the `[lock]` defaults. A value
+/// that is `None` follows the configuration. Whether the lock is switched on
+/// is not stored here: that belongs to the account's key store.
+///
+/// These are preferences, not secrets: the file is plain text and anyone who
+/// can edit it can already read it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LockPrefs {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idle_minutes: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lock_on_os_lock: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lock_on_minimize: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub strict: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wipe_after_failures: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hide_email: Option<bool>,
+    /// The user answered the offer to protect the account after signing in,
+    /// so it is not made again.
+    #[serde(skip_serializing_if = "is_false")]
+    pub offer_dismissed: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 impl SessionState {
     /// Parses the contents of a state file. A file written by a newer layout
     /// is rejected rather than half understood.
@@ -349,6 +385,7 @@ impl SessionState {
     /// one of them, the active account.
     pub fn retain_accounts(&mut self, known: &[&str]) {
         self.accounts.retain(|id, _| known.contains(&id.as_str()));
+        self.lock.retain(|id, _| known.contains(&id.as_str()));
         if self
             .active_account
             .as_deref()
@@ -635,6 +672,35 @@ mod tests {
             expanded: ["a", "b", "c"].map(String::from).to_vec(),
         };
         assert_eq!(account.existing_expanded(|id| id != "b"), ["a", "c"]);
+    }
+
+    #[test]
+    fn lock_choices_round_trip_and_unset_ones_are_not_written() {
+        let mut state = SessionState::default();
+        state.lock.insert(
+            "111".to_owned(),
+            LockPrefs {
+                idle_minutes: Some(10),
+                strict: Some(true),
+                offer_dismissed: true,
+                ..LockPrefs::default()
+            },
+        );
+        let text = state.to_toml().unwrap();
+        assert!(text.contains("idle_minutes = 10"), "{text}");
+        assert!(!text.contains("hide_email"), "{text}");
+        assert_eq!(SessionState::parse(&text).unwrap(), state);
+        assert!(!SessionState::default().to_toml().unwrap().contains("lock"));
+    }
+
+    #[test]
+    fn lock_choices_of_signed_out_accounts_are_forgotten() {
+        let mut state = SessionState::default();
+        state.lock.insert("111".to_owned(), LockPrefs::default());
+        state.lock.insert("222".to_owned(), LockPrefs::default());
+        state.retain_accounts(&["222"]);
+        assert!(!state.lock.contains_key("111"));
+        assert!(state.lock.contains_key("222"));
     }
 
     #[test]

@@ -8,6 +8,7 @@ use serde::Deserialize;
 use crate::catalog::Catalog;
 use crate::embedded;
 use crate::error::{Error, Result, parse_toml};
+use crate::session_state::LockPrefs;
 
 /// Largest `files.list` page size accepted by the Drive API.
 const DRIVE_MAX_PAGE_SIZE: u32 = 1000;
@@ -30,6 +31,7 @@ pub struct Config {
     pub loading: Loading,
     pub drag_out: DragOut,
     pub cleanup: Cleanup,
+    pub lock: Lock,
     #[serde(default)]
     pub oauth: OAuth,
     pub navigation: Navigation,
@@ -240,6 +242,100 @@ pub struct Cleanup {
     pub duplicate_groups_limit: u32,
 }
 
+/// App Lock defaults. The lock itself is switched on per account; these are
+/// the values an account starts with, and an account can override most of
+/// them through its [`LockPrefs`].
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lock {
+    /// Minutes without input in the window before an unlocked account locks.
+    pub idle_minutes: u32,
+    /// Lock when the operating system locks the session or goes to sleep.
+    pub lock_on_os_lock: bool,
+    /// Lock when the window is minimized.
+    pub lock_on_minimize: bool,
+    /// Locking drops the key from memory and stops syncing until unlock. When
+    /// off, locking only hides the account and syncing continues.
+    pub strict: bool,
+    /// Shortest password accepted when App Lock is switched on or the
+    /// password is changed.
+    pub min_password_length: u32,
+    /// Wipe the account's local data after this many failed unlocks in a row;
+    /// 0 turns it off.
+    pub wipe_after_failures: u32,
+    /// Leave the email address off the lock screen.
+    pub hide_email: bool,
+}
+
+impl Lock {
+    /// Largest `idle_minutes`: one day.
+    pub const MAX_IDLE_MINUTES: u32 = 24 * 60;
+    /// Bounds of `min_password_length`.
+    pub const PASSWORD_LENGTH_RANGE: std::ops::RangeInclusive<u32> = 4..=128;
+    /// Fewest failures `wipe_after_failures` may name; a smaller number would
+    /// let a couple of typos erase the cache.
+    pub const MIN_WIPE_FAILURES: u32 = 3;
+    /// Most failures `wipe_after_failures` may name.
+    pub const MAX_WIPE_FAILURES: u32 = 100;
+
+    /// The settings of one account: these defaults with the account's own
+    /// choices on top. A choice that is out of range, such as one edited by
+    /// hand in `state.toml`, is ignored.
+    pub fn with_prefs(&self, prefs: &LockPrefs) -> Self {
+        Self {
+            idle_minutes: prefs
+                .idle_minutes
+                .filter(|minutes| (1..=Self::MAX_IDLE_MINUTES).contains(minutes))
+                .unwrap_or(self.idle_minutes),
+            lock_on_os_lock: prefs.lock_on_os_lock.unwrap_or(self.lock_on_os_lock),
+            lock_on_minimize: prefs.lock_on_minimize.unwrap_or(self.lock_on_minimize),
+            strict: prefs.strict.unwrap_or(self.strict),
+            min_password_length: self.min_password_length,
+            wipe_after_failures: prefs
+                .wipe_after_failures
+                .filter(|failures| Self::valid_wipe_after(*failures))
+                .unwrap_or(self.wipe_after_failures),
+            hide_email: prefs.hide_email.unwrap_or(self.hide_email),
+        }
+    }
+
+    /// Whether `failures` is an acceptable `wipe_after_failures`: off, or
+    /// within the allowed range.
+    pub fn valid_wipe_after(failures: u32) -> bool {
+        failures == 0 || (Self::MIN_WIPE_FAILURES..=Self::MAX_WIPE_FAILURES).contains(&failures)
+    }
+
+    fn validate(&self) -> Result<()> {
+        if !(1..=Self::MAX_IDLE_MINUTES).contains(&self.idle_minutes) {
+            return Err(Error::invalid(
+                "lock.idle_minutes",
+                format!("must be between 1 and {}", Self::MAX_IDLE_MINUTES),
+            ));
+        }
+        if !Self::PASSWORD_LENGTH_RANGE.contains(&self.min_password_length) {
+            return Err(Error::invalid(
+                "lock.min_password_length",
+                format!(
+                    "must be between {} and {}",
+                    Self::PASSWORD_LENGTH_RANGE.start(),
+                    Self::PASSWORD_LENGTH_RANGE.end()
+                ),
+            ));
+        }
+        if !Self::valid_wipe_after(self.wipe_after_failures) {
+            return Err(Error::invalid(
+                "lock.wipe_after_failures",
+                format!(
+                    "must be 0 (off) or between {} and {}",
+                    Self::MIN_WIPE_FAILURES,
+                    Self::MAX_WIPE_FAILURES
+                ),
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// Optional OAuth client credentials overriding the build-time ones.
 #[derive(Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -402,6 +498,8 @@ impl Config {
                 "must not exceed transfers.retry_max_ms",
             ));
         }
+
+        self.lock.validate()?;
 
         let export = &self.export;
         for (key, format) in [
@@ -575,6 +673,86 @@ mod tests {
         ] {
             assert!(err_text(user).contains(key), "{user}");
         }
+    }
+
+    #[test]
+    fn lock_defaults_are_conservative() {
+        let lock = Config::defaults().unwrap().lock;
+        assert_eq!(lock.idle_minutes, 5);
+        assert!(lock.lock_on_os_lock);
+        assert!(!lock.lock_on_minimize);
+        assert!(!lock.strict);
+        assert_eq!(lock.min_password_length, 8);
+        assert_eq!(lock.wipe_after_failures, 0);
+        assert!(!lock.hide_email);
+    }
+
+    #[test]
+    fn lock_values_are_validated() {
+        for (user, key) in [
+            ("[lock]\nidle_minutes = 0", "lock.idle_minutes"),
+            ("[lock]\nidle_minutes = 1441", "lock.idle_minutes"),
+            (
+                "[lock]\nmin_password_length = 3",
+                "lock.min_password_length",
+            ),
+            (
+                "[lock]\nmin_password_length = 129",
+                "lock.min_password_length",
+            ),
+            (
+                "[lock]\nwipe_after_failures = 1",
+                "lock.wipe_after_failures",
+            ),
+            (
+                "[lock]\nwipe_after_failures = 101",
+                "lock.wipe_after_failures",
+            ),
+        ] {
+            assert!(err_text(user).contains(key), "{user}");
+        }
+        for user in [
+            "[lock]\nwipe_after_failures = 0",
+            "[lock]\nwipe_after_failures = 10",
+            "[lock]\nidle_minutes = 1440",
+        ] {
+            assert!(Config::load(Some(user), None).is_ok(), "{user}");
+        }
+    }
+
+    #[test]
+    fn lock_rejects_unknown_keys() {
+        assert!(err_text("[lock]\nbogus = 1").contains("bogus"));
+    }
+
+    #[test]
+    fn account_choices_win_over_the_defaults() {
+        let defaults = Config::defaults().unwrap().lock;
+        let prefs = LockPrefs {
+            idle_minutes: Some(15),
+            strict: Some(true),
+            hide_email: Some(true),
+            wipe_after_failures: Some(10),
+            ..LockPrefs::default()
+        };
+        let effective = defaults.with_prefs(&prefs);
+        assert_eq!(effective.idle_minutes, 15);
+        assert!(effective.strict);
+        assert!(effective.hide_email);
+        assert_eq!(effective.wipe_after_failures, 10);
+        assert_eq!(effective.lock_on_os_lock, defaults.lock_on_os_lock);
+        assert_eq!(effective.min_password_length, defaults.min_password_length);
+    }
+
+    #[test]
+    fn out_of_range_account_choices_are_ignored() {
+        let defaults = Config::defaults().unwrap().lock;
+        let prefs = LockPrefs {
+            idle_minutes: Some(0),
+            wipe_after_failures: Some(1),
+            ..LockPrefs::default()
+        };
+        assert_eq!(defaults.with_prefs(&prefs), defaults);
     }
 
     #[test]
