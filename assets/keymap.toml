@@ -1,0 +1,20 @@
+# Key bindings. Each table is a key context; `global` bindings apply everywhere.
+# Keystrokes use GPUI syntax. `secondary` is Cmd on macOS and Ctrl elsewhere.
+# Mouse gestures (ctrl/shift-click, double-click, side buttons) are not bindings.
+
+[global]
+focus_search = ["secondary-k"]
+new_folder = ["secondary-shift-n"]
+toggle_details = ["secondary-i"]
+go_back = ["alt-left"]
+go_forward = ["alt-right"]
+refresh = ["f5"]
+dismiss = ["escape"]            # clear selection, close menus, cancel drag
+
+[list]
+select_all = ["secondary-a"]
+open = ["enter"]
+go_up = ["backspace"]
+rename = ["f2"]
+trash = ["delete"]
+delete_permanently = ["shift-delete"]   # trash view only; the app confirms first

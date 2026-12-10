@@ -1,0 +1,272 @@
+# Spanish (default). Placeholders use {name}; plurals use sibling `one` / `other` keys.
+
+[meta]
+language_name = "Español"
+
+[common]
+cancel = "Cancelar"
+accept = "Aceptar"
+close = "Cerrar"
+save = "Guardar"
+retry = "Reintentar"
+loading = "Cargando…"
+coming_soon = "Próximamente"
+none = "—"
+
+[sidebar]
+upload = "Subir archivos"
+new_folder = "Nueva carpeta"
+recent = "Recientes"
+starred = "Destacados"
+shared_with_me = "Compartidos conmigo"
+my_drive = "Mi unidad"
+more = "Más"
+shared_drives = "Unidades compartidas"
+trash = "Papelera"
+storage = "Almacenamiento"
+storage_usage = "{used} / {total}"
+appearance = "Apariencia"
+
+[account]
+switcher = "Cuentas"
+add = "Añadir otra cuenta"
+sign_out = "Cerrar sesión de {email}"
+session_expired = "Sesión expirada"
+
+[header]
+back = "Atrás"
+forward = "Adelante"
+search = "Buscar archivos"
+sort = "Ordenar"
+filter = "Filtrar"
+details = "Panel de detalles"
+transfers = "Transferencias"
+grid_view = "Vista de cuadrícula"
+list_view = "Vista de lista"
+
+[window]
+minimize = "Minimizar"
+maximize = "Maximizar"
+restore = "Restaurar"
+close = "Cerrar"
+
+[table]
+select_all = "Seleccionar todo"
+name = "Nombre"
+modified = "Modificado"
+type = "Tipo"
+size = "Tamaño"
+
+[types]
+folder = "Carpeta"
+file = "Archivo"
+with_extension = "{kind} {extension}"
+
+[kinds]
+archive = "Comprimido"
+video = "Video"
+audio = "Audio"
+image = "Imagen"
+document = "Documento"
+google_document = "Documento de Google"
+google_spreadsheet = "Hoja de cálculo de Google"
+google_presentation = "Presentación de Google"
+google_drawing = "Dibujo de Google"
+google_form = "Formulario de Google"
+shortcut = "Acceso directo"
+
+[date]
+today = "Hoy, {time}"
+yesterday = "Ayer, {time}"
+full = "{day} {month} {year}"
+
+[date.months]
+jan = "ene"
+feb = "feb"
+mar = "mar"
+apr = "abr"
+may = "may"
+jun = "jun"
+jul = "jul"
+aug = "ago"
+sep = "sep"
+oct = "oct"
+nov = "nov"
+dec = "dic"
+
+[units]
+byte = "B"
+kilobyte = "KB"
+megabyte = "MB"
+gigabyte = "GB"
+terabyte = "TB"
+per_second = "{size}/s"
+
+[duration]
+seconds = "{value} s"
+minutes = "{value} min"
+hours = "{value} h"
+
+[empty]
+folder_title = "Esta carpeta está vacía"
+folder_text = "Arrastra archivos aquí o usa Subir archivos para añadir contenido."
+trash_title = "La papelera está vacía"
+special_text = "No hay nada aquí todavía."
+no_results = "No hay archivos que coincidan con la búsqueda o el filtro."
+
+[error]
+network = "No se pudo conectar con Google Drive."
+generic = "Algo salió mal: {reason}"
+action_failed = "No se pudo completar la acción. Se revirtió el cambio."
+
+[selection.count]
+one = "{count} seleccionado"
+other = "{count} seleccionados"
+
+[selection]
+download = "Descargar"
+move = "Mover"
+share = "Compartir"
+rename = "Renombrar"
+trash = "Papelera"
+clear = "Quitar selección"
+
+[context_menu]
+open = "Abrir"
+open_in_browser = "Abrir en el navegador"
+copy_link = "Copiar enlace"
+star = "Destacar"
+unstar = "Quitar de destacados"
+restore = "Restaurar"
+delete_permanently = "Eliminar definitivamente"
+
+[sort]
+title = "Ordenar por"
+name = "Nombre"
+modified = "Fecha de modificación"
+size = "Tamaño"
+type = "Tipo"
+
+[filter]
+title = "Mostrar"
+all = "Todo"
+folders = "Carpetas"
+videos = "Videos"
+images = "Imágenes"
+audio = "Audio"
+documents = "Documentos"
+archives = "Comprimidos"
+
+[details.item_count]
+one = "{count} elemento"
+other = "{count} elementos"
+
+[details]
+items = "Elementos"
+location = "Ubicación"
+size = "Tamaño"
+modified = "Modificado"
+owner = "Propietario"
+md5 = "MD5"
+files_size = "Tamaño de archivos"
+folders = "Carpetas"
+files = "Archivos"
+owner_me = "Yo"
+
+[transfers]
+title = "Transferencias"
+all_done = "Todo subido"
+speed_summary = "{pending} · {speed}"
+active = "{done} de {total} · {speed} · {eta} restantes"
+paused = "En pausa · {done} de {total}"
+queued = "En cola"
+completed = "Completado · {total} · MD5 verificado"
+error = "Error: {reason}"
+retry = "Reintentar"
+pause = "Pausar"
+resume = "Reanudar"
+cancel = "Cancelar"
+empty = "No hay transferencias."
+
+[transfers.pending]
+one = "{count} pendiente"
+other = "{count} pendientes"
+
+[drop]
+title = "Suelta para subir a {folder}"
+text = "Archivos y carpetas completas. Las subidas se reanudan solas si se corta la conexión."
+cancel = "Cancelar"
+
+[appearance]
+title = "Apariencia"
+accent_label = "Color de acento"
+
+[appearance.themes]
+oscuro = "Oscuro"
+medianoche = "Medianoche"
+claro = "Claro"
+
+[appearance.accents]
+celeste = "Celeste"
+menta = "Menta"
+lavanda = "Lavanda"
+rosa = "Rosa"
+mandarina = "Mandarina"
+ambar = "Ámbar"
+plata = "Plata"
+
+[welcome]
+title = "Conecta tu Google Drive"
+text = "Inicia sesión para explorar, subir y descargar tus archivos desde el escritorio."
+sign_in = "Iniciar sesión con Google"
+waiting = "Completa el inicio de sesión en tu navegador…"
+cancel = "Cancelar"
+
+[dialog.rename]
+title = "Renombrar"
+label = "Nuevo nombre"
+confirm = "Renombrar"
+
+[dialog.move]
+title = "Mover a…"
+confirm = "Mover aquí"
+
+[dialog.new_folder]
+title = "Nueva carpeta"
+label = "Nombre de la carpeta"
+default_name = "Carpeta sin título"
+confirm = "Crear"
+
+[dialog.share]
+title = "Compartir"
+anyone_with_link = "Cualquiera con el enlace"
+restricted = "Restringido"
+viewer = "Lector"
+editor = "Editor"
+invite_label = "Invitar por correo"
+invite_placeholder = "correo@ejemplo.com"
+invite = "Invitar"
+copy_link = "Copiar enlace"
+link_copied = "Enlace copiado"
+done = "Listo"
+
+[dialog.delete_forever]
+title = "Eliminar definitivamente"
+confirm = "Eliminar"
+empty_trash_title = "Vaciar la papelera"
+empty_trash_text = "Todos los elementos de la papelera se eliminarán para siempre. Esta acción no se puede deshacer."
+empty_trash_confirm = "Vaciar papelera"
+
+[dialog.delete_forever.text]
+one = "«{name}» se eliminará para siempre. Esta acción no se puede deshacer."
+other = "{count} elementos se eliminarán para siempre. Esta acción no se puede deshacer."
+
+[dialog.credentials_missing]
+title = "Faltan credenciales de OAuth"
+text = "Faltan credenciales de OAuth. Consulta README → Configuración."
+open_readme = "Abrir configuración"
+
+[dialog.session_expired]
+title = "Sesión expirada"
+text = "La sesión de {email} ha expirado. Vuelve a iniciar sesión para continuar."
+sign_in = "Iniciar sesión"

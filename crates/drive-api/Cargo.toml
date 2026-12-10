@@ -1,0 +1,15 @@
+[package]
+name = "nimbo-drive-api"
+description = "Google Drive v3 HTTP client with retries and exponential backoff."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

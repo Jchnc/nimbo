@@ -1,0 +1,57 @@
+id = "oscuro"
+name_key = "appearance.themes.oscuro"
+kind = "dark"
+
+[colors]
+bg = "#111316"
+panel = "#181a1f"
+muted = "#1e2126"
+line = "#202329"
+hover = "#272a31"
+border = "#2a2d35"
+text = "#e4e6ea"
+text2 = "#9ba1ac"
+text3 = "#6b717c"        # decorative icons and placeholders only
+inv = "#2b2f37"
+on_inv = "#e4e6ea"
+inv_hover = "#363b45"
+overlay = "rgba(17,19,22,0.93)"
+success = "#4cc38a"
+danger = "#f07b7b"
+
+[file_types.archive]
+bg = "#382d1b"
+fg = "#e6b86c"
+
+[file_types.video]
+bg = "#2c2745"
+fg = "#b5a8f2"
+
+[file_types.audio]
+bg = "#3b2330"
+fg = "#eb9ec0"
+
+[file_types.image]
+bg = "#1c3236"
+fg = "#80cbd5"
+
+[file_types.doc]
+bg = "#1e293f"
+fg = "#95b2ec"
+
+[window]
+close_hover_bg = "#c42b1c"
+close_hover_fg = "#fbfbfc"
+
+# Mini preview shown on the theme card of the appearance popover.
+[preview]
+bg = "#111316"
+panel = "#181a1f"
+bar = "#3a3e46"
+
+[[shadow]]
+x = 0
+y = 18
+blur = 44
+spread = -16
+color = "rgba(0,0,0,0.7)"

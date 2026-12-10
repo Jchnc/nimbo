@@ -1,0 +1,64 @@
+id = "claro"
+name_key = "appearance.themes.claro"
+kind = "light"
+
+[colors]
+bg = "#eceef1"
+panel = "#fafbfc"
+muted = "#f2f4f6"
+line = "#e7eaee"
+hover = "#e1e4e9"
+border = "#d4d8df"
+text = "#15181d"
+text2 = "#525965"
+text3 = "#737a86"        # decorative icons and placeholders only
+inv = "#22252b"
+on_inv = "#eef0f3"
+inv_hover = "#363a42"
+overlay = "rgba(236,238,241,0.94)"
+success = "#1b7a50"
+danger = "#b8372f"
+
+[file_types.archive]
+bg = "#f8eedb"
+fg = "#86561a"
+
+[file_types.video]
+bg = "#eeeafb"
+fg = "#5a46b5"
+
+[file_types.audio]
+bg = "#f9e7ef"
+fg = "#9c3563"
+
+[file_types.image]
+bg = "#e0f1f3"
+fg = "#1f6874"
+
+[file_types.doc]
+bg = "#e4ecfa"
+fg = "#2f54a3"
+
+[window]
+close_hover_bg = "#c42b1c"
+close_hover_fg = "#fbfbfc"
+
+# Mini preview shown on the theme card of the appearance popover.
+[preview]
+bg = "#eff0f3"
+panel = "#fbfbfc"
+bar = "#dde0e6"
+
+[[shadow]]
+x = 0
+y = 1
+blur = 2
+spread = 0
+color = "rgba(21,24,29,0.06)"
+
+[[shadow]]
+x = 0
+y = 16
+blur = 40
+spread = -16
+color = "rgba(21,24,29,0.22)"

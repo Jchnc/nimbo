@@ -1,0 +1,337 @@
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::Path;
+
+use serde::Deserialize;
+
+use crate::catalog::Catalog;
+use crate::embedded;
+use crate::error::{Error, Result, parse_toml};
+
+/// Largest `files.list` page size accepted by the Drive API.
+const DRIVE_MAX_PAGE_SIZE: u32 = 1000;
+
+/// Effective configuration: embedded defaults overlaid with user layers.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    pub appearance: Appearance,
+    pub layout: Layout,
+    pub sync: SyncSettings,
+    pub transfers: Transfers,
+    pub export: Export,
+    #[serde(default)]
+    pub oauth: OAuth,
+}
+
+/// Theme, accent and language selection.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Appearance {
+    pub theme: String,
+    pub accent: String,
+    pub language: String,
+}
+
+/// Panel sizes and visibility.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Layout {
+    pub sidebar_width: u32,
+    pub details_width: u32,
+    pub details_open: bool,
+}
+
+/// Metadata synchronization settings.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SyncSettings {
+    pub poll_interval_s: u64,
+    pub page_size: u32,
+    pub sync_on_focus: bool,
+}
+
+/// Transfer engine settings.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Transfers {
+    pub max_concurrent: u32,
+    pub chunk_size_mb: u32,
+    pub simple_upload_max_mb: u32,
+    pub parallel_download_min_mb: u32,
+    pub parallel_download_parts: u32,
+    pub speed_window_s: u32,
+    pub retry_max_attempts: u32,
+    pub retry_base_ms: u64,
+    pub retry_max_ms: u64,
+    /// Empty means the OS Downloads folder; see [`Transfers::download_dir`].
+    pub default_download_dir: String,
+}
+
+impl Transfers {
+    /// The configured download directory, or `None` to use the OS default.
+    pub fn download_dir(&self) -> Option<&Path> {
+        let dir = self.default_download_dir.trim();
+        (!dir.is_empty()).then(|| Path::new(dir))
+    }
+}
+
+/// Export formats for native Google files.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Export {
+    pub document: String,
+    pub spreadsheet: String,
+    pub presentation: String,
+    pub drawing: String,
+}
+
+/// Optional OAuth client credentials overriding the build-time ones.
+#[derive(Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OAuth {
+    pub client_id: Option<String>,
+    pub client_secret: Option<String>,
+}
+
+impl fmt::Debug for OAuth {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OAuth")
+            .field("client_id", &self.client_id)
+            .field(
+                "client_secret",
+                &self.client_secret.as_ref().map(|_| "<redacted>"),
+            )
+            .finish()
+    }
+}
+
+impl Config {
+    /// Loads the embedded defaults with no user overrides.
+    pub fn defaults() -> Result<Self> {
+        Self::load(None, None)
+    }
+
+    /// Overlays `user` (config.toml) and then `local` (config.local.toml) on the
+    /// embedded defaults; later layers win. Unknown keys and invalid values are errors.
+    pub fn load(user: Option<&str>, local: Option<&str>) -> Result<Self> {
+        let mut merged: toml::Table =
+            parse_toml("default-config.toml", embedded::default_config_source())?;
+        for (name, layer) in [("config.toml", user), ("config.local.toml", local)] {
+            if let Some(source) = layer {
+                merge(&mut merged, parse_toml(name, source)?);
+            }
+        }
+        let config: Self = merged.try_into().map_err(|source| Error::Parse {
+            what: "merged configuration".to_owned(),
+            source,
+        })?;
+        config.validate(&Catalog::embedded()?)?;
+        Ok(config)
+    }
+
+    /// Like [`Config::load`], reading the layers from files that may not exist.
+    pub fn load_files(user: &Path, local: &Path) -> Result<Self> {
+        let (user, local) = (read_optional(user)?, read_optional(local)?);
+        Self::load(user.as_deref(), local.as_deref())
+    }
+
+    fn validate(&self, catalog: &Catalog) -> Result<()> {
+        if catalog.themes().get(&self.appearance.theme).is_none() {
+            return Err(Error::invalid(
+                "appearance.theme",
+                format!("unknown theme `{}`", self.appearance.theme),
+            ));
+        }
+        if catalog.accents().get(&self.appearance.accent).is_none() {
+            return Err(Error::invalid(
+                "appearance.accent",
+                format!("unknown accent `{}`", self.appearance.accent),
+            ));
+        }
+        if !embedded::languages().any(|id| id == self.appearance.language) {
+            return Err(Error::invalid(
+                "appearance.language",
+                format!("unknown language `{}`", self.appearance.language),
+            ));
+        }
+
+        let t = &self.transfers;
+        let positive = [
+            ("layout.sidebar_width", u64::from(self.layout.sidebar_width)),
+            ("layout.details_width", u64::from(self.layout.details_width)),
+            ("sync.poll_interval_s", self.sync.poll_interval_s),
+            ("sync.page_size", u64::from(self.sync.page_size)),
+            ("transfers.max_concurrent", u64::from(t.max_concurrent)),
+            ("transfers.chunk_size_mb", u64::from(t.chunk_size_mb)),
+            (
+                "transfers.simple_upload_max_mb",
+                u64::from(t.simple_upload_max_mb),
+            ),
+            (
+                "transfers.parallel_download_min_mb",
+                u64::from(t.parallel_download_min_mb),
+            ),
+            (
+                "transfers.parallel_download_parts",
+                u64::from(t.parallel_download_parts),
+            ),
+            ("transfers.speed_window_s", u64::from(t.speed_window_s)),
+            (
+                "transfers.retry_max_attempts",
+                u64::from(t.retry_max_attempts),
+            ),
+            ("transfers.retry_base_ms", t.retry_base_ms),
+            ("transfers.retry_max_ms", t.retry_max_ms),
+        ];
+        if let Some((key, _)) = positive.iter().find(|(_, value)| *value == 0) {
+            return Err(Error::invalid(*key, "must be greater than zero"));
+        }
+        if self.sync.page_size > DRIVE_MAX_PAGE_SIZE {
+            return Err(Error::invalid(
+                "sync.page_size",
+                format!("must be at most {DRIVE_MAX_PAGE_SIZE}"),
+            ));
+        }
+        if t.retry_base_ms > t.retry_max_ms {
+            return Err(Error::invalid(
+                "transfers.retry_base_ms",
+                "must not exceed transfers.retry_max_ms",
+            ));
+        }
+
+        let export = &self.export;
+        for (key, format) in [
+            ("export.document", &export.document),
+            ("export.spreadsheet", &export.spreadsheet),
+            ("export.presentation", &export.presentation),
+            ("export.drawing", &export.drawing),
+        ] {
+            if format.is_empty()
+                || !format
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+            {
+                return Err(Error::invalid(
+                    key,
+                    "must be a lowercase file extension such as `pdf`",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Recursively overlays `overlay` onto `base`; non-table values replace.
+fn merge(base: &mut toml::Table, overlay: toml::Table) {
+    for (key, value) in overlay {
+        match (base.get_mut(&key), value) {
+            (Some(toml::Value::Table(base_table)), toml::Value::Table(overlay_table)) => {
+                merge(base_table, overlay_table);
+            }
+            (_, value) => {
+                base.insert(key, value);
+            }
+        }
+    }
+}
+
+fn read_optional(path: &Path) -> Result<Option<String>> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(Error::io(path, err)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn err_text(user: &str) -> String {
+        Config::load(Some(user), None).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn defaults_match_plan() {
+        let config = Config::defaults().unwrap();
+        assert_eq!(config.appearance.theme, "oscuro");
+        assert_eq!(config.transfers.max_concurrent, 3);
+        assert_eq!(config.transfers.download_dir(), None);
+        assert_eq!(config.oauth, OAuth::default());
+    }
+
+    #[test]
+    fn user_values_override_defaults() {
+        let user = "[appearance]\ntheme = \"claro\"\n[transfers]\nmax_concurrent = 6\n";
+        let config = Config::load(Some(user), None).unwrap();
+        assert_eq!(config.appearance.theme, "claro");
+        assert_eq!(config.appearance.accent, "celeste");
+        assert_eq!(config.transfers.max_concurrent, 6);
+        assert_eq!(config.transfers.chunk_size_mb, 64);
+    }
+
+    #[test]
+    fn local_layer_wins_over_user_layer() {
+        let user = "[oauth]\nclient_id = \"user\"\nclient_secret = \"s\"\n";
+        let local = "[oauth]\nclient_id = \"local\"\n";
+        let config = Config::load(Some(user), Some(local)).unwrap();
+        assert_eq!(config.oauth.client_id.as_deref(), Some("local"));
+        assert_eq!(config.oauth.client_secret.as_deref(), Some("s"));
+    }
+
+    #[test]
+    fn debug_output_redacts_secret() {
+        let local = "[oauth]\nclient_secret = \"hunter2\"\n";
+        let config = Config::load(None, Some(local)).unwrap();
+        let debug = format!("{config:?}");
+        assert!(!debug.contains("hunter2"));
+        assert!(debug.contains("<redacted>"));
+    }
+
+    #[test]
+    fn rejects_unknown_keys_naming_them() {
+        assert!(err_text("[sync]\nbogus_key = 1\n").contains("bogus_key"));
+        assert!(err_text("[nonsense]\nx = 1\n").contains("nonsense"));
+    }
+
+    #[test]
+    fn rejects_invalid_values() {
+        for (user, key) in [
+            ("[appearance]\ntheme = \"nope\"", "appearance.theme"),
+            ("[appearance]\naccent = \"nope\"", "appearance.accent"),
+            ("[appearance]\nlanguage = \"xx\"", "appearance.language"),
+            (
+                "[transfers]\nmax_concurrent = 0",
+                "transfers.max_concurrent",
+            ),
+            ("[sync]\npage_size = 5000", "sync.page_size"),
+            (
+                "[transfers]\nretry_base_ms = 99999",
+                "transfers.retry_base_ms",
+            ),
+            ("[export]\ndocument = \"\"", "export.document"),
+        ] {
+            let text = err_text(user);
+            assert!(text.contains(key), "expected `{key}` in `{text}`");
+        }
+    }
+
+    #[test]
+    fn rejects_negative_and_mistyped_values() {
+        assert!(Config::load(Some("[sync]\npoll_interval_s = -5"), None).is_err());
+        assert!(Config::load(Some("[layout]\ndetails_open = \"yes\""), None).is_err());
+    }
+
+    #[test]
+    fn missing_files_fall_back_to_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = Config::load_files(
+            &dir.path().join("config.toml"),
+            &dir.path().join("config.local.toml"),
+        )
+        .unwrap();
+        assert_eq!(config, Config::defaults().unwrap());
+    }
+}

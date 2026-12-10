@@ -1,0 +1,272 @@
+# English. Must define exactly the same keys as es.toml.
+
+[meta]
+language_name = "English"
+
+[common]
+cancel = "Cancel"
+accept = "OK"
+close = "Close"
+save = "Save"
+retry = "Retry"
+loading = "Loading…"
+coming_soon = "Coming soon"
+none = "—"
+
+[sidebar]
+upload = "Upload files"
+new_folder = "New folder"
+recent = "Recent"
+starred = "Starred"
+shared_with_me = "Shared with me"
+my_drive = "My Drive"
+more = "More"
+shared_drives = "Shared drives"
+trash = "Trash"
+storage = "Storage"
+storage_usage = "{used} / {total}"
+appearance = "Appearance"
+
+[account]
+switcher = "Accounts"
+add = "Add another account"
+sign_out = "Sign out of {email}"
+session_expired = "Session expired"
+
+[header]
+back = "Back"
+forward = "Forward"
+search = "Search files"
+sort = "Sort"
+filter = "Filter"
+details = "Details panel"
+transfers = "Transfers"
+grid_view = "Grid view"
+list_view = "List view"
+
+[window]
+minimize = "Minimize"
+maximize = "Maximize"
+restore = "Restore"
+close = "Close"
+
+[table]
+select_all = "Select all"
+name = "Name"
+modified = "Modified"
+type = "Type"
+size = "Size"
+
+[types]
+folder = "Folder"
+file = "File"
+with_extension = "{extension} {kind}"
+
+[kinds]
+archive = "Archive"
+video = "Video"
+audio = "Audio"
+image = "Image"
+document = "Document"
+google_document = "Google Doc"
+google_spreadsheet = "Google Sheet"
+google_presentation = "Google Slides"
+google_drawing = "Google Drawing"
+google_form = "Google Form"
+shortcut = "Shortcut"
+
+[date]
+today = "Today, {time}"
+yesterday = "Yesterday, {time}"
+full = "{month} {day}, {year}"
+
+[date.months]
+jan = "Jan"
+feb = "Feb"
+mar = "Mar"
+apr = "Apr"
+may = "May"
+jun = "Jun"
+jul = "Jul"
+aug = "Aug"
+sep = "Sep"
+oct = "Oct"
+nov = "Nov"
+dec = "Dec"
+
+[units]
+byte = "B"
+kilobyte = "KB"
+megabyte = "MB"
+gigabyte = "GB"
+terabyte = "TB"
+per_second = "{size}/s"
+
+[duration]
+seconds = "{value} s"
+minutes = "{value} min"
+hours = "{value} h"
+
+[empty]
+folder_title = "This folder is empty"
+folder_text = "Drag files here or use Upload files to add content."
+trash_title = "Trash is empty"
+special_text = "There is nothing here yet."
+no_results = "No files match the search or filter."
+
+[error]
+network = "Could not connect to Google Drive."
+generic = "Something went wrong: {reason}"
+action_failed = "The action could not be completed. The change was reverted."
+
+[selection.count]
+one = "{count} selected"
+other = "{count} selected"
+
+[selection]
+download = "Download"
+move = "Move"
+share = "Share"
+rename = "Rename"
+trash = "Trash"
+clear = "Clear selection"
+
+[context_menu]
+open = "Open"
+open_in_browser = "Open in browser"
+copy_link = "Copy link"
+star = "Star"
+unstar = "Remove from starred"
+restore = "Restore"
+delete_permanently = "Delete permanently"
+
+[sort]
+title = "Sort by"
+name = "Name"
+modified = "Date modified"
+size = "Size"
+type = "Type"
+
+[filter]
+title = "Show"
+all = "All"
+folders = "Folders"
+videos = "Videos"
+images = "Images"
+audio = "Audio"
+documents = "Documents"
+archives = "Archives"
+
+[details.item_count]
+one = "{count} item"
+other = "{count} items"
+
+[details]
+items = "Items"
+location = "Location"
+size = "Size"
+modified = "Modified"
+owner = "Owner"
+md5 = "MD5"
+files_size = "Files size"
+folders = "Folders"
+files = "Files"
+owner_me = "Me"
+
+[transfers]
+title = "Transfers"
+all_done = "All uploaded"
+speed_summary = "{pending} · {speed}"
+active = "{done} of {total} · {speed} · {eta} left"
+paused = "Paused · {done} of {total}"
+queued = "Queued"
+completed = "Completed · {total} · MD5 verified"
+error = "Error: {reason}"
+retry = "Retry"
+pause = "Pause"
+resume = "Resume"
+cancel = "Cancel"
+empty = "No transfers."
+
+[transfers.pending]
+one = "{count} pending"
+other = "{count} pending"
+
+[drop]
+title = "Drop to upload to {folder}"
+text = "Files and whole folders. Uploads resume on their own if the connection drops."
+cancel = "Cancel"
+
+[appearance]
+title = "Appearance"
+accent_label = "Accent color"
+
+[appearance.themes]
+oscuro = "Dark"
+medianoche = "Midnight"
+claro = "Light"
+
+[appearance.accents]
+celeste = "Sky"
+menta = "Mint"
+lavanda = "Lavender"
+rosa = "Rose"
+mandarina = "Tangerine"
+ambar = "Amber"
+plata = "Silver"
+
+[welcome]
+title = "Connect your Google Drive"
+text = "Sign in to browse, upload and download your files from the desktop."
+sign_in = "Sign in with Google"
+waiting = "Complete the sign-in in your browser…"
+cancel = "Cancel"
+
+[dialog.rename]
+title = "Rename"
+label = "New name"
+confirm = "Rename"
+
+[dialog.move]
+title = "Move to…"
+confirm = "Move here"
+
+[dialog.new_folder]
+title = "New folder"
+label = "Folder name"
+default_name = "Untitled folder"
+confirm = "Create"
+
+[dialog.share]
+title = "Share"
+anyone_with_link = "Anyone with the link"
+restricted = "Restricted"
+viewer = "Viewer"
+editor = "Editor"
+invite_label = "Invite by email"
+invite_placeholder = "email@example.com"
+invite = "Invite"
+copy_link = "Copy link"
+link_copied = "Link copied"
+done = "Done"
+
+[dialog.delete_forever]
+title = "Delete permanently"
+confirm = "Delete"
+empty_trash_title = "Empty trash"
+empty_trash_text = "Every item in the trash will be deleted forever. This cannot be undone."
+empty_trash_confirm = "Empty trash"
+
+[dialog.delete_forever.text]
+one = "\"{name}\" will be deleted forever. This cannot be undone."
+other = "{count} items will be deleted forever. This cannot be undone."
+
+[dialog.credentials_missing]
+title = "OAuth credentials missing"
+text = "OAuth credentials are missing. See README → Configuration."
+open_readme = "Open configuration"
+
+[dialog.session_expired]
+title = "Session expired"
+text = "The session for {email} has expired. Sign in again to continue."
+sign_in = "Sign in"
