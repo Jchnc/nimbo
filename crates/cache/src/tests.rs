@@ -364,6 +364,19 @@ fn root_folders_and_child_counts() {
 }
 
 #[test]
+fn folder_rows_list_every_live_folder() {
+    let (_dir, db) = seeded();
+    let mut rows = db.folder_rows().unwrap();
+    rows.sort_by(|a, b| a.name.cmp(&b.name));
+    let names: Vec<_> = rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, ["Docs", "Photos", "Specs"]);
+    let specs = rows.iter().find(|row| row.name == "Specs").unwrap();
+    assert_eq!(specs.parent_id, Some(id("d")));
+    db.set_trashed(&id("ph"), true).unwrap();
+    assert_eq!(db.folder_rows().unwrap().len(), 2);
+}
+
+#[test]
 fn shortcuts_present_their_cached_target() {
     let (_dir, db) = open_temp();
     let mut target = file("t", "movie.mkv", Some("far"), 9_000, 5);
