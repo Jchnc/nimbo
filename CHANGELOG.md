@@ -17,6 +17,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Nimbo app icon, and executable metadata (product name, version, description, copyright) shown in Explorer and the Task Manager.
 - Windows installer (`nimbo-<version>-windows-x64.msi`): per-user, no administrator rights, Start menu shortcut, upgrades in place and uninstalls cleanly. Built with `cargo xtask msi`.
 - Automatic updates for the installed copy: it checks the latest GitHub release after launch and every few hours, downloads the installer in the background, verifies its SHA-256 and offers "Restart and update" in the sidebar. Settings live in `[updates]` (`enabled`, `startup_delay_s`, `check_interval_h`); development builds and portable copies never update. The installer log is kept as `installer.log` beside the app logs.
+- Nimbo remembers between launches the window position, size and maximized state, the active account, the last folder of each account, the expanded sidebar folders, the sort order and whether the details panel is open (`state.toml` in the config directory).
+- Skeleton placeholders for every slow load: the grid view, details values, sidebar subfolders, the move dialog, the people list of the share dialog and the storage card. They appear only after a short delay and stay a minimum time, so fast loads never flash (`[loading] skeleton_delay_ms`, `skeleton_min_ms`).
+- `[logging] retention_days` and `[state] save_debounce_ms` settings.
 
 ### Fixed
 
@@ -27,9 +30,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The window controls stay in place in narrow windows: the toolbar gives up room instead, and the search box narrows before the title is cut short.
 - The selected sidebar item is no longer clipped at the edges of the scrolling area.
 - The selection bar fits narrow lists: when its labels do not fit, buttons become icons with tooltips, and as a last resort the count drops its noun.
+- A saved window that no longer fits any display, a folder deleted since the last launch or a corrupt state file falls back to the defaults instead of failing.
 
 ### Changed
 
+- Log files rotate daily and only the newest `retention_days` are kept.
+- Opening a folder keeps the previous listing until the new one arrives, or until its skeleton is due, instead of flashing an empty list.
 - Releases publish the installer and its `.sha256` next to the portable zip, which is now named after the version without the `v` (`nimbo-0.3.0-windows-x64.zip`). The release workflow fails when the tag does not match the workspace version.
 - "Empty trash" moves from the header to a notice above a non-empty trash that also says how long items stay there.
 - The storage card shows the amount used out of the quota with its percentage, the bar, the categories from largest to smallest and the free space apart.
