@@ -83,7 +83,7 @@ pub(crate) fn local_name(
 }
 
 /// `name` for `attempt == 0`, otherwise `stem (attempt).ext`.
-pub(crate) fn numbered_name(name: &str, attempt: u32) -> String {
+pub fn numbered_name(name: &str, attempt: u32) -> String {
     if attempt == 0 {
         return name.to_owned();
     }

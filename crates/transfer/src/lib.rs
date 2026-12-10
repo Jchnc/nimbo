@@ -23,6 +23,7 @@ mod upload;
 
 pub use config::{CHUNK_UNIT, ChunkSize, ManagerConfig};
 pub use content::{ContentSource, ContentStream};
+pub use download::numbered_name;
 pub use error::{StoreError, TransferError};
 pub use event::{QueueSnapshot, TransferEvent, TransferSnapshot};
 pub use manager::TransferManager;
