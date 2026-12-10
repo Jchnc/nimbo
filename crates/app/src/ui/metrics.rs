@@ -598,3 +598,68 @@ pub const STORAGE_LINK_GAP: Pixels = px(6.);
 pub const STORAGE_LINK_MARGIN_TOP: Pixels = px(2.);
 /// Between the tabs row and the summary line below it.
 pub const CLEANUP_SUMMARY_GAP: Pixels = px(8.);
+
+// App Lock: the toggle switch, the lock screen and the security dialog
+pub const SWITCH_WIDTH: Pixels = px(34.);
+pub const SWITCH_HEIGHT: Pixels = px(20.);
+pub const SWITCH_INSET: Pixels = px(2.);
+pub const SWITCH_KNOB: Pixels = px(14.);
+/// The Nimbo mark above the lock card's identity block.
+pub const LOCK_MARK_SIZE: Pixels = px(52.);
+pub const LOCK_CARD_WIDTH: Pixels = px(380.);
+pub const LOCK_CARD_PADDING: Pixels = px(32.);
+pub const LOCK_CARD_GAP: Pixels = px(16.);
+/// Between the avatar and the name, and between the name and the email.
+pub const LOCK_IDENTITY_GAP: Pixels = px(8.);
+pub const AVATAR_SIZE_LOCK: Pixels = px(56.);
+pub const AVATAR_FONT_SIZE_LOCK: Pixels = px(20.);
+/// Between the controls that unlock: Hello button, divider, field, button.
+pub const LOCK_FORM_GAP: Pixels = px(10.);
+/// Between the lines of an unlock error.
+pub const LOCK_ERROR_GAP: Pixels = px(2.);
+pub const LOCK_LINKS_GAP: Pixels = px(14.);
+pub const ICON_SIZE_LOCK_ERROR: Pixels = px(14.);
+/// Between the alert icon and the text of an unlock error.
+pub const LOCK_ERROR_ICON_GAP: Pixels = px(6.);
+/// Lowers the alert icon to the text's first line.
+pub const LOCK_ERROR_ICON_NUDGE: Pixels = px(1.);
+pub const ICON_SIZE_REVEAL: Pixels = px(15.);
+pub const REVEAL_BUTTON_SIZE: Pixels = px(26.);
+/// The account switcher listed under the lock card.
+pub const LOCK_SWITCHER_WIDTH: Pixels = px(380.);
+pub const LOCK_SWITCHER_ROW_HEIGHT: Pixels = px(40.);
+pub const LOCK_SWITCHER_GAP: Pixels = px(10.);
+pub const LOCK_SWITCHER_MARGIN_TOP: Pixels = px(12.);
+pub const AVATAR_SIZE_SWITCHER: Pixels = px(24.);
+pub const AVATAR_FONT_SIZE_SWITCHER: Pixels = px(10.);
+/// How often the "try again in" clock of the lock screen ticks.
+pub const LOCK_COUNTDOWN_TICK: std::time::Duration = std::time::Duration::from_secs(1);
+/// The wrong-password shake: how far it swings, how many times and how long.
+pub const LOCK_SHAKE_AMPLITUDE: f32 = 9.;
+pub const LOCK_SHAKE_SWINGS: f32 = 3.;
+pub const LOCK_SHAKE_DURATION: std::time::Duration = std::time::Duration::from_millis(380);
+/// The lock button in the sidebar footer, as a bordered square like the other footer buttons.
+pub const ICON_SIZE_FOOTER_LOCK: Pixels = px(15.);
+/// Security dialog.
+pub const SECURITY_WIDTH: Pixels = px(500.);
+pub const SECURITY_BODY_MAX_HEIGHT: Pixels = px(430.);
+pub const SECURITY_SECTION_GAP: Pixels = px(14.);
+pub const SECURITY_ROW_GAP: Pixels = px(12.);
+pub const SECURITY_ROW_MIN_HEIGHT: Pixels = px(40.);
+pub const SECURITY_ROW_PADDING_Y: Pixels = px(6.);
+pub const SECURITY_GROUP_PADDING: Pixels = px(14.);
+pub const SECURITY_FIELDS_GAP: Pixels = px(10.);
+pub const SECURITY_HEADER_ICON_SIZE: Pixels = px(40.);
+pub const SECURITY_HEADER_ICON_RADIUS: Pixels = px(12.);
+pub const SECURITY_HEADER_GAP: Pixels = px(12.);
+pub const ICON_SIZE_SECURITY_HEADER: Pixels = px(20.);
+/// Segments of the password strength meter.
+pub const STRENGTH_SEGMENT_HEIGHT: Pixels = px(4.);
+pub const STRENGTH_SEGMENT_GAP: Pixels = px(4.);
+pub const STRENGTH_ROW_GAP: Pixels = px(10.);
+/// The bar that follows encrypting or decrypting the cache.
+pub const LOCK_PROGRESS_HEIGHT: Pixels = px(6.);
+pub const LOCK_PROGRESS_GAP: Pixels = px(12.);
+/// Minutes offered for "lock after", and failures offered for "erase after".
+pub const IDLE_MINUTES_CHOICES: [u32; 5] = [1, 5, 15, 30, 60];
+pub const WIPE_FAILURES_CHOICES: [u32; 3] = [5, 10, 20];

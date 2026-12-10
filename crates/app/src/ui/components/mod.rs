@@ -11,6 +11,7 @@ mod icon_button;
 mod kbd;
 mod menu;
 mod segmented;
+mod switch;
 mod text_field;
 
 pub use avatar::Avatar;
@@ -24,6 +25,7 @@ pub use icon_button::IconButton;
 pub use kbd::Kbd;
 pub use menu::{Menu, MenuItem, MenuSeparator, MenuTitle};
 pub use segmented::Segmented;
+pub use switch::Switch;
 pub use text_field::TextField;
 
 use std::rc::Rc;
