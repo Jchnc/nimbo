@@ -20,6 +20,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Nimbo remembers between launches the window position, size and maximized state, the active account, the last folder of each account, the expanded sidebar folders, the sort order and whether the details panel is open (`state.toml` in the config directory).
 - Skeleton placeholders for every slow load: the grid view, details values, sidebar subfolders, the move dialog, the people list of the share dialog and the storage card. They appear only after a short delay and stay a minimum time, so fast loads never flash (`[loading] skeleton_delay_ms`, `skeleton_min_ms`).
 - `[logging] retention_days` and `[state] save_debounce_ms` settings.
+- Editable location bar (Ctrl+L or a click on the path): type a path, with folder suggestions and Tab completion, or paste a Drive link. A folder link opens the folder; a file link opens its folder with the file selected. Paths that cannot be followed show an inline error.
+- Command palette (Ctrl+P): jump to any folder by name or path, or run a command (new folder, upload, go to a view, switch account, view mode, theme, accent, empty trash, search all of Drive). Recently used entries come first.
+- Advanced search filters: modified date (today, last 7 or 30 days, this year), owner (me or other people) and search inside files, combined with the type filter and shown as removable chips above the list. Settings live in `[navigation]`.
 
 ### Fixed
 
@@ -30,11 +33,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The window controls stay in place in narrow windows: the toolbar gives up room instead, and the search box narrows before the title is cut short.
 - The selected sidebar item is no longer clipped at the edges of the scrolling area.
 - The selection bar fits narrow lists: when its labels do not fit, buttons become icons with tooltips, and as a last resort the count drops its noun.
+- Dialog backdrops no longer cover the window controls.
 - A saved window that no longer fits any display, a folder deleted since the last launch or a corrupt state file falls back to the defaults instead of failing.
 
 ### Changed
 
 - Log files rotate daily and only the newest `retention_days` are kept.
+- The filter menu has two columns and stays open while filters are combined.
+- Escape or closing a dialog returns the keyboard to the file list.
 - Opening a folder keeps the previous listing until the new one arrives, or until its skeleton is due, instead of flashing an empty list.
 - Releases publish the installer and its `.sha256` next to the portable zip, which is now named after the version without the `v` (`nimbo-0.3.0-windows-x64.zip`). The release workflow fails when the tag does not match the workspace version.
 - "Empty trash" moves from the header to a notice above a non-empty trash that also says how long items stay there.
