@@ -56,11 +56,6 @@ getrandom = "0.4"
 argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
 hkdf = "0.13"
-
-# Cryptography and secret handling
-chacha20poly1305 = "0.11"
-hkdf = "0.13"
-zeroize = "1"
 raw-window-handle = "0.6"
 
 # macOS keychain and local authentication
