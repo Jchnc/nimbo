@@ -6,6 +6,7 @@
 //! the same database; [`CacheDb`] implements [`nimbo_transfer::SessionStore`].
 
 mod cleanup;
+mod crypto;
 mod db;
 mod error;
 mod events;
@@ -23,6 +24,7 @@ mod tests;
 mod testutil;
 
 pub use cleanup::DuplicateGroup;
+pub use crypto::{DbFormat, ExportProgress, decrypt_in_place, encrypt_in_place};
 pub use db::CacheDb;
 pub use error::{CacheError, Result, SyncError};
 pub use events::SyncEvent;

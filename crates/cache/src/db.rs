@@ -4,9 +4,11 @@ use std::fmt;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use nimbo_vault::AccountKey;
 use rusqlite::functions::FunctionFlags;
 use rusqlite::{Connection, OpenFlags};
 
+use crate::crypto::unlock_connection;
 use crate::migrations::migrate;
 use crate::{CacheError, Result};
 
@@ -43,15 +45,31 @@ impl fmt::Debug for CacheDb {
 }
 
 impl CacheDb {
-    /// Opens (creating it if needed) the database at `path` and migrates it.
+    /// Opens (creating it if needed) the unencrypted database at `path` and migrates it.
     ///
     /// Parent directories are created. The caller builds the path, normally
-    /// `<data_dir>/accounts/<id>/cache.db`.
+    /// `<data_dir>/accounts/<id>/cache.db`. Equivalent to [`CacheDb::open_with_key`]
+    /// without a key.
     pub fn open(path: &Path) -> Result<Self> {
+        Self::open_with_key(path, None)
+    }
+
+    /// Opens (creating it if needed) the database at `path` and migrates it.
+    ///
+    /// With a `key` the file is an SQLCipher database encrypted with a key
+    /// derived from it; the key is applied to the writer and the reader
+    /// connection before anything else. Without one the database is plain.
+    ///
+    /// # Errors
+    /// [`CacheError::WrongKey`] when the key does not open the file,
+    /// [`CacheError::NotEncrypted`] when a key is given for a plain file and
+    /// [`CacheError::KeyRequired`] when the file is encrypted and no key is given.
+    pub fn open_with_key(path: &Path, key: Option<&AccountKey>) -> Result<Self> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
         let mut writer = Connection::open(path)?;
+        unlock_connection(&writer, key, path)?;
         writer
             .pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
         writer.pragma_update(None, "synchronous", "NORMAL")?;
@@ -62,6 +80,7 @@ impl CacheDb {
             path,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
+        unlock_connection(&reader, key, path)?;
         configure(&reader)?;
 
         Ok(Self {

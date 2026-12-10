@@ -17,6 +17,21 @@ pub enum CacheError {
     /// A local path cannot be stored because it is not valid UTF-8.
     #[error("path is not valid UTF-8: {0:?}")]
     NonUtf8Path(std::path::PathBuf),
+    /// The key does not open this database.
+    #[error("the key does not open this database")]
+    WrongKey,
+    /// A key was given but the database is not encrypted.
+    #[error("the database is not encrypted")]
+    NotEncrypted,
+    /// The database is encrypted and no key was given.
+    #[error("the database is encrypted and needs a key")]
+    KeyRequired,
+    /// The file is not a SQLite database (damaged or foreign).
+    #[error("the file is not a database")]
+    NotADatabase,
+    /// The account key could not be used.
+    #[error("account key error: {0}")]
+    Key(#[from] nimbo_vault::VaultError),
     /// A stored value could not be decoded.
     #[error("invalid cached data: {0}")]
     Corrupt(String),

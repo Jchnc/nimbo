@@ -4726,6 +4726,7 @@ dependencies = [
  "nimbo-core",
  "nimbo-drive-api",
  "nimbo-transfer",
+ "nimbo-vault",
  "rusqlite",
  "rusqlite_migration",
  "serde_json",
@@ -4734,6 +4735,7 @@ dependencies = [
  "tokio",
  "tracing",
  "wiremock",
+ "zeroize",
 ]
 
 [[package]]

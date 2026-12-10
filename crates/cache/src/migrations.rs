@@ -6,7 +6,7 @@ use rusqlite_migration::{M, Migrations};
 use crate::Result;
 
 /// Ordered migrations. Entries are append-only: never edit a released one.
-const STEPS: &[M<'static>] = &[
+pub(crate) const STEPS: &[M<'static>] = &[
     M::up(include_str!("sql/001_init.sql")),
     M::up(include_str!("sql/002_cleanup_indexes.sql")),
 ];
