@@ -20,6 +20,7 @@ use crate::assets::IconName;
 use crate::dragging::{DraggedEntries, sidebar_ancestors};
 use crate::drive_model::DriveModel;
 use crate::loading::Phase;
+use crate::lock::LockModel;
 use crate::sidebar_tree::SidebarFolder;
 use crate::state::{Popover, ShellState, view_title_key};
 use crate::theme::{Colors, Env, EnvExt};
@@ -407,6 +408,16 @@ impl Sidebar {
             }
         };
 
+        let lock_button = LockModel::global(cx).read(cx).available().then(|| {
+            let (shell, lock) = (shell.clone(), LockModel::global(cx));
+            IconButton::new("lock-now", IconName::Lock)
+                .stroke(metrics::ICON_STROKE)
+                .icon_size(metrics::ICON_SIZE_FOOTER_LOCK)
+                .on_press(move |_: &_, _: &mut Window, cx: &mut gpui_kit::App| {
+                    lock.update(cx, |lock, cx| lock.lock_now(&shell, cx));
+                })
+        });
+
         let hover = colors.hover;
         let account_row = div()
             .relative()
@@ -452,6 +463,7 @@ impl Sidebar {
                             ),
                     ),
             )
+            .children(lock_button)
             .child(
                 IconButton::new("appearance", IconName::Palette)
                     .stroke(metrics::ICON_STROKE)

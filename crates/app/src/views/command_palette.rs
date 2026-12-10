@@ -26,11 +26,12 @@ use crate::account_services::ActiveAccount;
 use crate::accounts::AccountsModel;
 use crate::assets::IconName;
 use crate::drive_model::DriveModel;
+use crate::lock::LockModel;
 use crate::palette::{
     FolderHit, FolderIndex, Hit, Labeled, PaletteCommand, RecentKey, Recents, rank,
 };
 use crate::services::Services;
-use crate::state::ShellState;
+use crate::state::{Dialog, ShellState};
 use crate::theme::{Env, EnvExt, apply_appearance, save_view_mode};
 use crate::ui::components::{Icon, Kbd, Menu, folder_glyph};
 use crate::ui::metrics;
@@ -120,7 +121,8 @@ impl CommandPalette {
         window.on_next_frame(move |window, cx| {
             field.update(cx, |input, cx| input.focus(window, cx));
         });
-        let commands = commands(cx.env(), accounts.read(cx));
+        let lock_available = LockModel::global(cx).read(cx).available();
+        let commands = commands(cx.env(), accounts.read(cx), lock_available);
         let mut palette = Self {
             shell,
             drive,
@@ -346,6 +348,21 @@ impl CommandPalette {
             }
             PaletteCommand::EmptyTrash => {
                 drive.update(cx, |drive, cx| drive.request_empty_trash(cx));
+            }
+            PaletteCommand::LockNow => {
+                let lock = LockModel::global(cx);
+                lock.update(cx, |lock, cx| lock.lock_now(&shell, cx));
+            }
+            PaletteCommand::LockAll => {
+                LockModel::global(cx).update(cx, |lock, cx| lock.lock_all(cx));
+            }
+            PaletteCommand::Security => {
+                let Some(account) = self.accounts.read(cx).active_id().cloned() else {
+                    return;
+                };
+                shell.update(cx, |shell, cx| {
+                    shell.show_dialog(Dialog::Security { account }, cx);
+                });
             }
         }
     }
@@ -573,7 +590,7 @@ fn active_db(cx: &App) -> Option<CacheDb> {
 }
 
 /// Every command the palette offers for the current account and settings.
-fn commands(env: &Env, accounts: &AccountsModel) -> Vec<Labeled> {
+fn commands(env: &Env, accounts: &AccountsModel, lock_available: bool) -> Vec<Labeled> {
     let mut commands = vec![
         Labeled::new(PaletteCommand::NewFolder, env.t("palette.new_folder")),
         Labeled::new(PaletteCommand::UploadFiles, env.t("palette.upload_files")),
@@ -626,6 +643,20 @@ fn commands(env: &Env, accounts: &AccountsModel) -> Vec<Labeled> {
         PaletteCommand::EmptyTrash,
         env.t("palette.empty_trash"),
     ));
+    if lock_available {
+        commands.push(Labeled::new(
+            PaletteCommand::LockNow,
+            env.t("palette.lock_now"),
+        ));
+        commands.push(Labeled::new(
+            PaletteCommand::LockAll,
+            env.t("palette.lock_all"),
+        ));
+        commands.push(Labeled::new(
+            PaletteCommand::Security,
+            env.t("palette.security"),
+        ));
+    }
     commands
 }
 
@@ -649,6 +680,8 @@ fn icon_of(command: &PaletteCommand) -> IconName {
         PaletteCommand::ViewMode(ViewMode::Grid) => IconName::LayoutGrid,
         PaletteCommand::Theme(_) | PaletteCommand::Accent(_) => IconName::Palette,
         PaletteCommand::EmptyTrash => IconName::Trash,
+        PaletteCommand::LockNow | PaletteCommand::LockAll => IconName::Lock,
+        PaletteCommand::Security => IconName::ShieldCheck,
     }
 }
 
@@ -657,6 +690,7 @@ fn shortcut_of(env: &Env, command: &PaletteCommand) -> Option<String> {
     let action = match command {
         PaletteCommand::NewFolder => "new_folder",
         PaletteCommand::ToggleDetails => "toggle_details",
+        PaletteCommand::LockNow => "lock_now",
         _ => return None,
     };
     let keystroke = env.keymap.keystrokes(action)?.first()?;
