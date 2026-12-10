@@ -14,17 +14,33 @@ pub enum FileFilter {
 }
 
 impl FileFilter {
+    /// Every filter, in menu order.
+    pub const ALL: [Self; 7] = [
+        Self::All,
+        Self::Folders,
+        Self::Videos,
+        Self::Images,
+        Self::Audio,
+        Self::Documents,
+        Self::Archives,
+    ];
+
+    /// The single [`FileKind`] this filter selects, or `None` for [`FileFilter::All`].
+    pub fn kind(self) -> Option<FileKind> {
+        match self {
+            Self::All => None,
+            Self::Folders => Some(FileKind::Folder),
+            Self::Videos => Some(FileKind::Video),
+            Self::Images => Some(FileKind::Image),
+            Self::Audio => Some(FileKind::Audio),
+            Self::Documents => Some(FileKind::Doc),
+            Self::Archives => Some(FileKind::Archive),
+        }
+    }
+
     /// Whether `entry` passes this filter.
     pub fn matches(self, entry: &FileEntry) -> bool {
-        match self {
-            Self::All => true,
-            Self::Folders => entry.kind == FileKind::Folder,
-            Self::Videos => entry.kind == FileKind::Video,
-            Self::Images => entry.kind == FileKind::Image,
-            Self::Audio => entry.kind == FileKind::Audio,
-            Self::Documents => entry.kind == FileKind::Doc,
-            Self::Archives => entry.kind == FileKind::Archive,
-        }
+        self.kind().is_none_or(|kind| entry.kind == kind)
     }
 }
 
@@ -46,5 +62,13 @@ mod tests {
         assert!(!FileFilter::Archives.matches(&doc));
         assert!(!FileFilter::Images.matches(&video));
         assert!(!FileFilter::Audio.matches(&video));
+    }
+
+    #[test]
+    fn all_lists_every_filter_once() {
+        assert_eq!(FileFilter::ALL[0], FileFilter::All);
+        let kinds: Vec<_> = FileFilter::ALL.iter().filter_map(|f| f.kind()).collect();
+        assert_eq!(kinds.len(), 6);
+        assert_eq!(FileFilter::All.kind(), None);
     }
 }

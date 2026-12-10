@@ -172,17 +172,13 @@ async fn converts_files_to_entries() {
     assert_eq!(video.owner_email.as_deref(), Some("ada@example.com"));
     assert!(video.starred && video.shared && !video.trashed);
     assert!(video.viewed_by_me_time.is_some());
-    assert_eq!(page.files[1].thumbnail_link.as_deref(), Some("https://t/1"));
+    assert!(video.owned_by_me);
+    assert_eq!(video.thumbnail_link.as_deref(), Some("https://t/1"));
+    assert_eq!(video.web_view_link.as_deref(), Some("https://w/1"));
 
     assert!(shortcut.is_shortcut());
     assert_eq!(shortcut.shortcut_target_id, Some(FileId::new("f2")));
-    assert_eq!(
-        page.files[2]
-            .shortcut_details
-            .as_ref()
-            .and_then(|d| d.target_mime_type.as_deref()),
-        Some("video/mp4")
-    );
+    assert_eq!(shortcut.shortcut_target_mime.as_deref(), Some("video/mp4"));
 }
 
 #[tokio::test]

@@ -84,7 +84,13 @@ impl From<DriveFile> for FileEntry {
         entry.starred = file.starred;
         entry.trashed = file.trashed;
         entry.shared = file.shared;
-        entry.shortcut_target_id = file.shortcut_details.map(|details| details.target_id);
+        entry.owned_by_me = file.owned_by_me;
+        if let Some(details) = file.shortcut_details {
+            entry.shortcut_target_id = Some(details.target_id);
+            entry.shortcut_target_mime = details.target_mime_type;
+        }
+        entry.thumbnail_link = file.thumbnail_link;
+        entry.web_view_link = file.web_view_link;
         entry
     }
 }
