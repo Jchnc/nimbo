@@ -53,6 +53,35 @@ pub struct Layout {
     pub sidebar_width: u32,
     pub details_width: u32,
     pub details_open: bool,
+    /// How the file list is drawn.
+    pub view_mode: ViewMode,
+}
+
+/// How the file list is drawn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ViewMode {
+    /// One row per entry with the Name, Modified, Type and Size columns.
+    #[default]
+    Table,
+    /// The table with shorter rows.
+    Compact,
+    /// Cards laid out in a responsive grid.
+    Grid,
+}
+
+impl ViewMode {
+    /// Every mode, in the order the switcher shows them.
+    pub const ALL: [ViewMode; 3] = [Self::Table, Self::Compact, Self::Grid];
+
+    /// The value written to `layout.view_mode` in the config file.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Table => "table",
+            Self::Compact => "compact",
+            Self::Grid => "grid",
+        }
+    }
 }
 
 /// Behavior of the interface that is not layout.
@@ -373,6 +402,19 @@ mod tests {
     fn rejects_negative_and_mistyped_values() {
         assert!(Config::load(Some("[sync]\npoll_interval_s = -5"), None).is_err());
         assert!(Config::load(Some("[layout]\ndetails_open = \"yes\""), None).is_err());
+    }
+
+    #[test]
+    fn view_mode_defaults_to_table_and_rejects_unknown_values() {
+        let defaults = Config::defaults().unwrap();
+        assert_eq!(defaults.layout.view_mode, ViewMode::Table);
+        for mode in ViewMode::ALL {
+            let user = format!("[layout]\nview_mode = \"{}\"", mode.as_str());
+            let config = Config::load(Some(&user), None).unwrap();
+            assert_eq!(config.layout.view_mode, mode);
+        }
+        let text = err_text("[layout]\nview_mode = \"mosaic\"");
+        assert!(text.contains("mosaic"), "{text}");
     }
 
     #[test]

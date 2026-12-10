@@ -21,7 +21,7 @@ pub use app_meta::AppMeta;
 pub use catalog::Catalog;
 pub use color::{ColorParseError, Rgba};
 pub use config::{
-    Appearance, Auth, Config, Export, Layout, OAuth, Runtime, SyncSettings, Transfers, Ui,
+    Appearance, Auth, Config, Export, Layout, OAuth, Runtime, SyncSettings, Transfers, Ui, ViewMode,
 };
 pub use error::{Error, Result};
 pub use i18n::I18n;
@@ -31,4 +31,4 @@ pub use theme::{
     FileTypeColors, FileTypePalette, ShadowLayer, Theme, ThemeColors, ThemeKind, ThemePreview,
     Themes, WindowColors,
 };
-pub use user_config::save_appearance;
+pub use user_config::{save_appearance, save_view_mode};

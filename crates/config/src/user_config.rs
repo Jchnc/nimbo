@@ -5,6 +5,7 @@ use std::path::Path;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
 use crate::catalog::Catalog;
+use crate::config::ViewMode;
 use crate::error::{Error, Result};
 
 /// Writes `appearance.theme` and `appearance.accent` into the user's config file.
@@ -13,7 +14,26 @@ use crate::error::{Error, Result};
 /// is created. The write is atomic: a sibling temporary file is renamed over `path`.
 pub fn save_appearance(path: &Path, theme_id: &str, accent_id: &str) -> Result<()> {
     Catalog::embedded()?.palette(theme_id, accent_id)?;
+    update(path, |doc| {
+        let appearance = section(doc, "appearance")?;
+        set_string(appearance, "theme", theme_id);
+        set_string(appearance, "accent", accent_id);
+        Ok(())
+    })
+}
 
+/// Writes `layout.view_mode` into the user's config file, with the same
+/// guarantees as [`save_appearance`].
+pub fn save_view_mode(path: &Path, mode: ViewMode) -> Result<()> {
+    update(path, |doc| {
+        set_string(section(doc, "layout")?, "view_mode", mode.as_str());
+        Ok(())
+    })
+}
+
+/// Reads `path` (a missing file counts as empty), applies `change` to the
+/// parsed document and writes it back atomically.
+fn update(path: &Path, change: impl FnOnce(&mut DocumentMut) -> Result<()>) -> Result<()> {
     let existing = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(err) if err.kind() == io::ErrorKind::NotFound => String::new(),
@@ -23,16 +43,16 @@ pub fn save_appearance(path: &Path, theme_id: &str, accent_id: &str) -> Result<(
         path: path.to_path_buf(),
         source,
     })?;
+    change(&mut doc)?;
+    write_atomic(path, &doc.to_string())
+}
 
-    let appearance = doc
-        .entry("appearance")
+/// The table `name` of `doc`, created when missing.
+fn section<'a>(doc: &'a mut DocumentMut, name: &str) -> Result<&'a mut Table> {
+    doc.entry(name)
         .or_insert_with(|| Item::Table(Table::new()))
         .as_table_mut()
-        .ok_or_else(|| Error::invalid("appearance", "must be a table"))?;
-    set_string(appearance, "theme", theme_id);
-    set_string(appearance, "accent", accent_id);
-
-    write_atomic(path, &doc.to_string())
+        .ok_or_else(|| Error::invalid(name, "must be a table"))
 }
 
 /// Replaces a string value in place so its surrounding comments survive.
@@ -94,6 +114,26 @@ mod tests {
         save_appearance(&path, "medianoche", "plata").unwrap();
         let config = Config::load(Some(&fs::read_to_string(&path).unwrap()), None).unwrap();
         assert_eq!(config.appearance.theme, "medianoche");
+    }
+
+    #[test]
+    fn saves_the_view_mode_next_to_other_layout_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        fs::write(
+            &path,
+            "[layout]
+# panel
+details_open = false
+",
+        )
+        .unwrap();
+        save_view_mode(&path, ViewMode::Grid).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("# panel"));
+        let config = Config::load(Some(&text), None).unwrap();
+        assert_eq!(config.layout.view_mode, ViewMode::Grid);
+        assert!(!config.layout.details_open);
     }
 
     #[test]

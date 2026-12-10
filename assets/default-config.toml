@@ -12,6 +12,7 @@ worker_threads = 4          # tokio threads for network, keychain and database w
 sidebar_width = 240
 details_width = 272
 details_open = true
+view_mode = "table"         # table | compact | grid
 
 [ui]
 toast_duration_ms = 4000    # how long a notice about an action stays on screen
