@@ -29,6 +29,8 @@ pub enum UpdateError {
     InvalidChecksum,
     #[error("the downloaded installer does not match its checksum")]
     ChecksumMismatch,
+    #[error("installing updates is only supported on Windows")]
+    Unsupported,
 }
 
 pub type Result<T, E = UpdateError> = std::result::Result<T, E>;
@@ -229,6 +231,9 @@ pub fn is_installed(exe: &Path, local_app_data: &Path) -> bool {
 /// window only) and, once it is done, `relaunch`. The caller quits right
 /// after so the installer can replace its files. The installer writes its
 /// log to `log`, replacing an earlier one.
+///
+/// Other platforms have no installer to hand over to and get
+/// [`UpdateError::Unsupported`].
 #[cfg(windows)]
 pub fn install_and_relaunch(installer: &Path, log: &Path, relaunch: &Path) -> Result<()> {
     use std::os::windows::process::CommandExt as _;
@@ -254,6 +259,11 @@ pub fn install_and_relaunch(installer: &Path, log: &Path, relaunch: &Path) -> Re
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()?;
     Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn install_and_relaunch(_installer: &Path, _log: &Path, _relaunch: &Path) -> Result<()> {
+    Err(UpdateError::Unsupported)
 }
 
 /// The PowerShell script that waits for `msiexec` to install `installer` and

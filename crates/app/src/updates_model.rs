@@ -74,13 +74,10 @@ impl UpdatesModel {
             }
         };
         let log = cx.env().dirs.logs_dir().join(INSTALLER_LOG);
-        #[cfg(windows)]
         match nimbo_update::install_and_relaunch(&ready.installer, &log, &relaunch) {
             Ok(()) => cx.quit(),
             Err(error) => tracing::error!(%error, "could not start the installer"),
         }
-        #[cfg(not(windows))]
-        let _ = (relaunch, log);
     }
 
     fn start(exe: PathBuf, cx: &mut Context<Self>) -> Task<()> {
