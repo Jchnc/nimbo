@@ -23,6 +23,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Editable location bar (Ctrl+L or a click on the path): type a path, with folder suggestions and Tab completion, or paste a Drive link. A folder link opens the folder; a file link opens its folder with the file selected. Paths that cannot be followed show an inline error.
 - Command palette (Ctrl+P): jump to any folder by name or path, or run a command (new folder, upload, go to a view, switch account, view mode, theme, accent, empty trash, search all of Drive). Recently used entries come first.
 - Advanced search filters: modified date (today, last 7 or 30 days, this year), owner (me or other people) and search inside files, combined with the type filter and shown as removable chips above the list. Settings live in `[navigation]`.
+- Drag files and folders from the list to Explorer or the desktop to download them. They stream from Drive while Windows copies them, nothing is staged on disk, and Google Docs, Sheets and Slides are exported in the configured format (`[drag_out]`).
+- "Liberar espacio" view: the largest files and groups of identical files (same content), with how much each would free, a "select copies" shortcut that keeps the oldest of each group, and a confirmation before moving them to the trash. It opens from the sidebar, the command palette and a link under the storage card (`[cleanup]`).
 
 ### Fixed
 
@@ -40,6 +42,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Log files rotate daily and only the newest `retention_days` are kept.
 - The filter menu has two columns and stays open while filters are combined.
+- The cache gains two indexes (migration 002) for the largest and duplicate file queries. Earlier versions of Nimbo cannot open a cache upgraded by this one.
 - Escape or closing a dialog returns the keyboard to the file list.
 - Opening a folder keeps the previous listing until the new one arrives, or until its skeleton is due, instead of flashing an empty list.
 - Releases publish the installer and its `.sha256` next to the portable zip, which is now named after the version without the `v` (`nimbo-0.3.0-windows-x64.zip`). The release workflow fails when the tag does not match the workspace version.
