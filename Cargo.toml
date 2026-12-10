@@ -21,6 +21,7 @@ nimbo-drive-api = { path = "crates/drive-api" }
 nimbo-cache = { path = "crates/cache" }
 nimbo-transfer = { path = "crates/transfer" }
 nimbo-platform = { path = "crates/platform" }
+nimbo-update = { path = "crates/update" }
 
 # UI. gpui-kit pins a matching GPUI snapshot (gpui-pre =0.3.16) and gpui-component 0.13.0.
 gpui-kit = "=0.13.0"
