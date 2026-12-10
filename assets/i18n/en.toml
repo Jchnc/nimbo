@@ -336,10 +336,10 @@ version = "Nimbo {version} · What's new"
 restart = "Restart to update"
 
 [path_bar]
-placeholder = "Type a path or paste a Drive link"
-not_found = "There is no folder named “{name}” on that path"
-shared_drive = "Paths inside shared drives cannot be typed"
-unknown_link = "The link does not point to anything in this Drive"
+placeholder = "Path or Drive link"
+not_found = "“{name}” doesn't exist"
+shared_drive = "Shared drive paths can't be typed"
+unknown_link = "That link isn't in this Drive"
 failed = "Could not open the path: {reason}"
 
 [advanced_filter]
@@ -353,9 +353,9 @@ owner_me = "Me"
 owner_others = "Other people"
 owner_chip_me = "Owner: me"
 owner_chip_others = "Owner: other people"
-in_contents = "Search inside files"
-in_contents_hint = "Applies when searching all of Drive"
-in_contents_chip = "Inside files"
+in_contents = "Search file contents"
+in_contents_hint = "Only when searching all of Drive"
+in_contents_chip = "In contents"
 searching = "Searching Drive…"
 clear = "Clear filters"
 contents_failed = "Could not search inside files"
@@ -372,8 +372,8 @@ new_folder = "New folder"
 upload_files = "Upload files"
 upload_folder = "Upload folder"
 go_to = "Go to {place}"
-switch_account = "Switch to account {email}"
-toggle_details = "Show or hide details"
+switch_account = "Switch to {email}"
+toggle_details = "Details panel"
 view_table = "Table view"
 view_compact = "Compact view"
 view_grid = "Grid view"
@@ -386,7 +386,7 @@ security = "Security and lock…"
 
 [drag_out]
 failed = "Could not drag the files out: {reason}"
-too_many = "Too many files to drag out (at most {limit}). Use Download instead."
+too_many = "Up to {limit} files. Use Download."
 read_failed = "A file could not be read from Google Drive: {reason}"
 
 [drag_out.skipped]
@@ -399,16 +399,16 @@ tab_largest = "Largest files"
 tab_duplicates = "Duplicates"
 location = "Location"
 select_copies = "Select copies"
-select_copies_hint = "Ticks every copy but the oldest of each group"
+select_copies_hint = "Keeps the oldest in each group"
 duplicates_summary = "{size} can be reclaimed"
 copies_each = "{count} copies of {size}"
 group_reclaim = "{size} reclaimable"
 trash = "Move to trash"
 trash_hint = "Files keep using space until you empty the trash."
 empty_largest_title = "No large files"
-empty_largest_text = "The files that take the most space in your drive will show up here."
+empty_largest_text = "Your biggest files show up here."
 empty_duplicates_title = "No duplicates"
-empty_duplicates_text = "Identical files kept in several folders will show up here."
+empty_duplicates_text = "Repeated files show up here."
 open_link = "Free up space"
 
 [cleanup.groups]
@@ -420,8 +420,8 @@ title = "Move to trash"
 confirm = "Move to trash"
 
 [cleanup.confirm.text]
-one = "{name} will be moved to the trash ({size}). It keeps using space until you empty the trash."
-other = "{count} files will be moved to the trash ({size}). They keep using space until you empty the trash."
+one = "{name} ({size}) will go to the trash."
+other = "{count} files ({size}) will go to the trash."
 
 [cleanup.largest_summary]
 one = "{size} in your largest file"
@@ -433,7 +433,7 @@ text = "Nimbo erased what it kept for this account on this computer. Your Google
 sign_in = "Sign in"
 
 [lock]
-password_placeholder = "Nimbo password"
+password_placeholder = "Password"
 unlock = "Unlock"
 checking = "Checking…"
 biometric_reason = "Unlock your account in Nimbo"
@@ -442,9 +442,9 @@ biometric_waiting = "Waiting for {method}…"
 forgot = "Forgot your password?"
 switch_account = "Switch account"
 forgot_title = "Forgot your password?"
-forgot_text = "Nimbo cannot recover it: there is no recovery key. To use this account again, Nimbo will erase everything it saved on this computer (cache, thumbnails and the session) and you will have to sign in with Google again."
-forgot_reassure = "Your Google Drive files are not touched: nothing you have in the cloud is lost."
-forgot_confirm = "Erase data and sign in again"
+forgot_text = "Nimbo will erase this account's data on this computer and you'll sign in with Google again."
+forgot_reassure = "Your files in Drive aren't touched."
+forgot_confirm = "Erase and sign in again"
 wiping = "Erasing local data…"
 
 [lock.method]
@@ -454,15 +454,15 @@ other = "fingerprint"
 
 [lock.error]
 wrong_password = "Wrong password."
-wait = "Too many attempts. Try again in {time}."
-biometric_cancelled = "The check was not completed. Try again or type your password."
-biometric_unavailable = "{method} cannot be used right now. Type your password."
+wait = "Too many attempts. Wait {time}."
+biometric_cancelled = "Verification cancelled."
+biometric_unavailable = "{method} isn't available."
 generic = "Could not unlock. Try again."
 wipe_failed = "Could not erase the local data. Try again."
 
 [lock.error.attempts_left]
-one = "{count} attempt left before this account's local data is erased."
-other = "{count} attempts left before this account's local data is erased."
+one = "{count} attempt left before local data is erased."
+other = "{count} attempts left before local data is erased."
 
 [lock.strength]
 label = "Strength: {level}"
@@ -473,10 +473,10 @@ strong = "excellent"
 
 [security]
 title = "Security and lock"
-intro = "Protect this account with a Nimbo password. While it is locked, Nimbo shows no file names, folders, thumbnails or notices with names until you enter it."
-no_recovery = "Nimbo cannot recover the password. If you forget it, you will have to erase the account's local data and sign in with Google again; your content on Drive is not affected."
-status_on = "Lock is on"
-status_off = "Lock is off"
+intro = "Hides your files until you enter your password."
+no_recovery = "If you forget it, you'll have to sign in again. Your files in Drive aren't touched."
+status_on = "On"
+status_off = "Off"
 password = "Password"
 password_repeat = "Repeat the password"
 password_current = "Current password"
@@ -490,20 +490,19 @@ change_confirm = "Save password"
 changed = "Password changed."
 disable = "Turn off lock…"
 disable_title = "Turn off the lock"
-disable_text = "Type your password to remove the protection. Nimbo will decrypt this account's data on this computer."
+disable_text = "Enter your password to turn off the lock."
 disable_confirm = "Turn off lock"
 back = "Back"
 
 [security.biometric]
 title = "Unlock with {method}"
-text = "Use it instead of typing the password. The password always keeps working."
 failed = "Could not turn on {method}."
 
 [security.progress]
 enabling_title = "Protecting your account"
-enabling_text = "Nimbo is encrypting this account's data on this computer. It only happens once, may take a moment and needs nothing from you."
+enabling_text = "This only happens once."
 disabling_title = "Removing the protection"
-disabling_text = "Nimbo is decrypting this account's data on this computer. It may take a moment."
+disabling_text = "One moment…"
 percent = "{percent}%"
 
 [security.error]
@@ -515,24 +514,21 @@ generic = "The operation could not be completed. Try again."
 
 [security.idle]
 title = "Lock when idle"
-text = "Without using Nimbo for"
 minutes = "{count} min"
 
 [security.options]
 os_lock = "Lock with the computer"
-os_lock_text = "When the Windows session locks or the computer goes to sleep."
+os_lock_text = "When the computer locks or sleeps."
 minimize = "Lock on minimize"
-minimize_text = "When the Nimbo window is minimized."
 strict = "Strict mode"
-strict_text = "When locking, Nimbo forgets the key and stops syncing until you unlock. Off, syncing continues in the background."
+strict_text = "Forgets the key and pauses sync."
 hide_email = "Hide the email when locked"
-hide_email_text = "The lock screen shows only your name."
 wipe = "Erase data after failed attempts"
-wipe_text = "After that many wrong passwords in a row, Nimbo erases this account's local data."
+wipe_text = "Erases this account's local data."
 wipe_count = "{count}"
 
 [security.offer]
 title = "Protect this account"
-text = "If you share this computer or step away from it, a Nimbo password hides your files until you enter it. It is optional and you can turn it on any time from the account menu."
+text = "A password hides your files while you're away."
 protect = "Protect now"
 later = "Not now"

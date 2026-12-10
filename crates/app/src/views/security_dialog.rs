@@ -575,7 +575,7 @@ impl SecurityDialog {
             row(
                 colors,
                 env.t_with("security.biometric.title", &[("method", &method)]),
-                Some(env.t("security.biometric.text")),
+                None,
                 Switch::new("security-biometric", on).on_click(cx.listener(
                     move |this, _, _, cx| {
                         this.use_biometric = !on;
@@ -589,14 +589,7 @@ impl SecurityDialog {
             .flex_col()
             .gap(metrics::SECURITY_SECTION_GAP)
             .child(note(env.t("security.intro"), colors.text2))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(metrics::SECURITY_FIELDS_GAP)
-                    .child(caption(env.t("security.password"), cx))
-                    .child(self.new_password_fields(cx)),
-            )
+            .child(self.new_password_fields(cx))
             .children(biometric.map(|biometric| group(colors, vec![biometric])))
             .child(note(env.t("security.no_recovery"), colors.text2))
             .children(self.notice_line(env, cx));
@@ -634,7 +627,7 @@ impl SecurityDialog {
             rows.push(row(
                 colors,
                 env.t_with("security.biometric.title", &[("method", &method)]),
-                Some(env.t("security.biometric.text")),
+                None,
                 Switch::new("security-biometric", biometric_on)
                     .disabled(self.busy)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -667,13 +660,13 @@ impl SecurityDialog {
         rows.push(stacked_row(
             colors,
             env.t("security.idle.title"),
-            Some(env.t("security.idle.text")),
+            None,
             idle,
         ));
 
         let toggle = |id: &'static str,
                       title: &str,
-                      text: &str,
+                      text: Option<&str>,
                       on: bool,
                       change: fn(&mut nimbo_config::LockPrefs, bool),
                       cx: &Context<Self>| {
@@ -681,7 +674,7 @@ impl SecurityDialog {
             row(
                 colors,
                 env.t(title),
-                Some(env.t(text)),
+                text.map(|key| env.t(key)),
                 Switch::new(id, on).on_click(cx.listener(move |this, _, _, cx| {
                     let account = account.clone();
                     this.lock.update(cx, |lock, cx| {
@@ -693,7 +686,7 @@ impl SecurityDialog {
         rows.push(toggle(
             "security-os-lock",
             "security.options.os_lock",
-            "security.options.os_lock_text",
+            Some("security.options.os_lock_text"),
             settings.lock_on_os_lock,
             |prefs, value| prefs.lock_on_os_lock = Some(value),
             cx,
@@ -701,7 +694,7 @@ impl SecurityDialog {
         rows.push(toggle(
             "security-minimize",
             "security.options.minimize",
-            "security.options.minimize_text",
+            None,
             settings.lock_on_minimize,
             |prefs, value| prefs.lock_on_minimize = Some(value),
             cx,
@@ -709,7 +702,7 @@ impl SecurityDialog {
         rows.push(toggle(
             "security-strict",
             "security.options.strict",
-            "security.options.strict_text",
+            Some("security.options.strict_text"),
             settings.strict,
             |prefs, value| prefs.strict = Some(value),
             cx,
@@ -717,7 +710,7 @@ impl SecurityDialog {
         rows.push(toggle(
             "security-hide-email",
             "security.options.hide_email",
-            "security.options.hide_email_text",
+            None,
             settings.hide_email,
             |prefs, value| prefs.hide_email = Some(value),
             cx,

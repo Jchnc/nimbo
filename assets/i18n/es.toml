@@ -336,10 +336,10 @@ version = "Nimbo {version} · Novedades"
 restart = "Reiniciar y actualizar"
 
 [path_bar]
-placeholder = "Escribe una ruta o pega un enlace de Drive"
-not_found = "No existe la carpeta «{name}» en esa ruta"
-shared_drive = "Las rutas dentro de unidades compartidas no se pueden escribir"
-unknown_link = "El enlace no apunta a nada de este Drive"
+placeholder = "Ruta o enlace de Drive"
+not_found = "No existe «{name}»"
+shared_drive = "No se pueden escribir rutas de unidades compartidas"
+unknown_link = "Ese enlace no está en este Drive"
 failed = "No se pudo abrir la ruta: {reason}"
 
 [advanced_filter]
@@ -353,9 +353,9 @@ owner_me = "Yo"
 owner_others = "Otras personas"
 owner_chip_me = "Propietario: yo"
 owner_chip_others = "Propietario: otras personas"
-in_contents = "Buscar dentro de los archivos"
-in_contents_hint = "Se aplica al buscar en todo Drive"
-in_contents_chip = "Dentro de los archivos"
+in_contents = "Buscar en el contenido"
+in_contents_hint = "Solo al buscar en todo Drive"
+in_contents_chip = "En el contenido"
 searching = "Buscando en Drive…"
 clear = "Quitar filtros"
 contents_failed = "No se pudo buscar dentro de los archivos"
@@ -372,8 +372,8 @@ new_folder = "Nueva carpeta"
 upload_files = "Subir archivos"
 upload_folder = "Subir carpeta"
 go_to = "Ir a {place}"
-switch_account = "Cambiar a la cuenta {email}"
-toggle_details = "Mostrar u ocultar los detalles"
+switch_account = "Cambiar a {email}"
+toggle_details = "Panel de detalles"
 view_table = "Vista de tabla"
 view_compact = "Vista compacta"
 view_grid = "Vista de cuadrícula"
@@ -386,7 +386,7 @@ security = "Seguridad y bloqueo…"
 
 [drag_out]
 failed = "No se pudieron arrastrar los archivos: {reason}"
-too_many = "Demasiados archivos para arrastrar (máximo {limit}). Usa Descargar."
+too_many = "Máximo {limit} archivos. Usa Descargar."
 read_failed = "No se pudo leer un archivo de Google Drive: {reason}"
 
 [drag_out.skipped]
@@ -399,16 +399,16 @@ tab_largest = "Archivos grandes"
 tab_duplicates = "Duplicados"
 location = "Ubicación"
 select_copies = "Seleccionar copias"
-select_copies_hint = "Marca todas las copias salvo la más antigua de cada grupo"
+select_copies_hint = "Conserva la más antigua de cada grupo"
 duplicates_summary = "{size} recuperables"
 copies_each = "{count} copias de {size}"
 group_reclaim = "{size} recuperables"
 trash = "Mover a la papelera"
 trash_hint = "Los archivos siguen ocupando espacio hasta que vacíes la papelera."
 empty_largest_title = "No hay archivos grandes"
-empty_largest_text = "Aquí verás los archivos que más espacio ocupan en tu unidad."
+empty_largest_text = "Aquí verás lo que más espacio ocupa."
 empty_duplicates_title = "No hay duplicados"
-empty_duplicates_text = "Los archivos idénticos que tengas en varias carpetas aparecerán aquí."
+empty_duplicates_text = "Aquí verás los archivos repetidos."
 open_link = "Liberar espacio"
 
 [cleanup.groups]
@@ -420,8 +420,8 @@ title = "Mover a la papelera"
 confirm = "Mover a la papelera"
 
 [cleanup.confirm.text]
-one = "Se moverá {name} a la papelera ({size}). Seguirá ocupando espacio hasta que vacíes la papelera."
-other = "Se moverán {count} archivos a la papelera ({size}). Seguirán ocupando espacio hasta que vacíes la papelera."
+one = "{name} ({size}) irá a la papelera."
+other = "{count} archivos ({size}) irán a la papelera."
 
 [cleanup.largest_summary]
 one = "{size} en tu archivo más grande"
@@ -433,7 +433,7 @@ text = "Nimbo borró lo que guardaba de esta cuenta en este equipo. Tu contenido
 sign_in = "Iniciar sesión"
 
 [lock]
-password_placeholder = "Contraseña de Nimbo"
+password_placeholder = "Contraseña"
 unlock = "Desbloquear"
 checking = "Comprobando…"
 biometric_reason = "Desbloquear tu cuenta en Nimbo"
@@ -442,9 +442,9 @@ biometric_waiting = "Esperando a {method}…"
 forgot = "¿Olvidaste la contraseña?"
 switch_account = "Cambiar de cuenta"
 forgot_title = "¿Olvidaste la contraseña?"
-forgot_text = "Nimbo no puede recuperarla: no existe ninguna clave de recuperación. Para volver a usar esta cuenta, Nimbo borrará todo lo que guardó en este equipo (caché, miniaturas y la sesión) y tendrás que iniciar sesión con Google de nuevo."
-forgot_reassure = "Tus archivos de Google Drive no se tocan: no se pierde nada de lo que tienes en la nube."
-forgot_confirm = "Borrar datos y volver a iniciar sesión"
+forgot_text = "Nimbo borrará los datos de esta cuenta en este equipo y volverás a iniciar sesión con Google."
+forgot_reassure = "Tus archivos en Drive no se tocan."
+forgot_confirm = "Borrar y volver a entrar"
 wiping = "Borrando los datos locales…"
 
 [lock.method]
@@ -454,15 +454,15 @@ other = "la huella digital"
 
 [lock.error]
 wrong_password = "Contraseña incorrecta."
-wait = "Demasiados intentos. Inténtalo de nuevo en {time}."
-biometric_cancelled = "No se completó la verificación. Puedes intentarlo de nuevo o escribir tu contraseña."
-biometric_unavailable = "No se puede usar {method} ahora. Escribe tu contraseña."
+wait = "Demasiados intentos. Espera {time}."
+biometric_cancelled = "Verificación cancelada."
+biometric_unavailable = "{method} no está disponible."
 generic = "No se pudo desbloquear. Inténtalo de nuevo."
 wipe_failed = "No se pudieron borrar los datos locales. Inténtalo de nuevo."
 
 [lock.error.attempts_left]
-one = "Queda {count} intento antes de borrar los datos locales de esta cuenta."
-other = "Quedan {count} intentos antes de borrar los datos locales de esta cuenta."
+one = "Queda {count} intento antes de borrar los datos locales."
+other = "Quedan {count} intentos antes de borrar los datos locales."
 
 [lock.strength]
 label = "Seguridad: {level}"
@@ -473,10 +473,10 @@ strong = "excelente"
 
 [security]
 title = "Seguridad y bloqueo"
-intro = "Protege esta cuenta con una contraseña de Nimbo. Mientras esté bloqueada, Nimbo no muestra nombres de archivos, carpetas, miniaturas ni avisos con nombres hasta que la introduzcas."
-no_recovery = "Nimbo no puede recuperar la contraseña. Si la olvidas, tendrás que borrar los datos locales de la cuenta e iniciar sesión con Google otra vez; tu contenido en Drive no se ve afectado."
-status_on = "El bloqueo está activado"
-status_off = "El bloqueo está desactivado"
+intro = "Oculta tus archivos hasta que escribas tu contraseña."
+no_recovery = "Si olvidas la contraseña, tendrás que volver a iniciar sesión. Tus archivos en Drive no se tocan."
+status_on = "Activado"
+status_off = "Desactivado"
 password = "Contraseña"
 password_repeat = "Repite la contraseña"
 password_current = "Contraseña actual"
@@ -490,20 +490,19 @@ change_confirm = "Guardar contraseña"
 changed = "Contraseña cambiada."
 disable = "Desactivar bloqueo…"
 disable_title = "Desactivar el bloqueo"
-disable_text = "Escribe tu contraseña para quitar la protección. Nimbo descifrará los datos de esta cuenta en este equipo."
+disable_text = "Escribe tu contraseña para quitar el bloqueo."
 disable_confirm = "Desactivar bloqueo"
 back = "Atrás"
 
 [security.biometric]
 title = "Desbloquear con {method}"
-text = "Úsalo en lugar de escribir la contraseña. La contraseña sigue funcionando siempre."
 failed = "No se pudo activar {method}."
 
 [security.progress]
 enabling_title = "Protegiendo tu cuenta"
-enabling_text = "Nimbo está cifrando en este equipo los datos de esta cuenta. Solo ocurre una vez, puede tardar un momento y no hace falta que hagas nada."
+enabling_text = "Solo ocurre una vez."
 disabling_title = "Quitando la protección"
-disabling_text = "Nimbo está descifrando los datos de esta cuenta en este equipo. Puede tardar un momento."
+disabling_text = "Un momento…"
 percent = "{percent} %"
 
 [security.error]
@@ -515,24 +514,21 @@ generic = "No se pudo completar la operación. Inténtalo de nuevo."
 
 [security.idle]
 title = "Bloquear tras inactividad"
-text = "Sin usar Nimbo durante"
 minutes = "{count} min"
 
 [security.options]
 os_lock = "Bloquear con el equipo"
-os_lock_text = "Cuando se bloquea la sesión de Windows o el equipo se suspende."
+os_lock_text = "Al bloquear o suspender el equipo."
 minimize = "Bloquear al minimizar"
-minimize_text = "Al minimizar la ventana de Nimbo."
 strict = "Modo estricto"
-strict_text = "Al bloquear, Nimbo olvida la clave y detiene la sincronización hasta que desbloquees. Apagado, la sincronización sigue en segundo plano."
+strict_text = "Olvida la clave y pausa la sincronización."
 hide_email = "Ocultar el correo al bloquear"
-hide_email_text = "La pantalla de bloqueo muestra solo tu nombre."
 wipe = "Borrar datos tras intentos fallidos"
-wipe_text = "Tras esa cantidad de contraseñas incorrectas seguidas, Nimbo borra los datos locales de esta cuenta."
+wipe_text = "Borra los datos locales de esta cuenta."
 wipe_count = "{count}"
 
 [security.offer]
 title = "Protege esta cuenta"
-text = "Si compartes este equipo o te alejas de él, una contraseña de Nimbo oculta tus archivos hasta que la introduzcas. Es opcional y puedes activarla cuando quieras desde el menú de la cuenta."
+text = "Una contraseña oculta tus archivos cuando no estás."
 protect = "Proteger ahora"
 later = "Ahora no"
