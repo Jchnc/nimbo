@@ -1,8 +1,12 @@
 name: CI
 
 on:
+  # Branches are checked through their pull requests; pushes to main are
+  # checked after merging.
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # A newer push to the same branch or pull request supersedes a running check.
 concurrency:
