@@ -314,11 +314,14 @@ impl Session {
             return;
         };
         self.accounts
-            .update(cx, |model, cx| model.set(accounts, Some(id), cx));
+            .update(cx, |model, cx| model.set(accounts, Some(id.clone()), cx));
         self.shell
             .update(cx, |shell, cx| shell.set_screen(Screen::Ready, cx));
         self.fixture = Some(path);
         self.reconcile(cx);
+        if crate::dev_fixture::offers_protection() {
+            self.offer_protection(id, cx);
+        }
     }
 
     /// Opens the fixture database as account `id`.

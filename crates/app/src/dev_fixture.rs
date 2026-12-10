@@ -64,7 +64,8 @@ const LOCK_VAR: &str = "NIMBO_FAKE_LOCK";
 /// * `unlocked`: they start with App Lock on and open;
 /// * `bio=cancel` / `bio=none`: the pretend biometric prompt is dismissed, or
 ///   the machine has no sensor;
-/// * `fast`: no simulated delays.
+/// * `fast`: no simulated delays;
+/// * `offer`: the run opens with the offer to protect the account.
 ///
 /// Without the variable the accounts start with App Lock off. Any password
 /// but the one in [`crate::lock::fake::PASSWORD`] is wrong. `None` outside
@@ -114,4 +115,33 @@ pub fn accounts() -> Vec<Account> {
         });
     }
     accounts
+}
+
+const THEME_VAR: &str = "NIMBO_FIXTURE_THEME";
+const ACCENT_VAR: &str = "NIMBO_FIXTURE_ACCENT";
+
+/// Fixture runs can pick the theme and accent with `NIMBO_FIXTURE_THEME` and
+/// `NIMBO_FIXTURE_ACCENT` (their ids), so a screenshot of each theme needs
+/// no change to the user's settings. Only the in-memory config changes;
+/// nothing is saved unless the appearance is changed from the interface.
+pub fn themed(mut config: nimbo_config::Config) -> nimbo_config::Config {
+    if db_path().is_none() {
+        return config;
+    }
+    if let Ok(theme) = std::env::var(THEME_VAR) {
+        config.appearance.theme = theme;
+    }
+    if let Ok(accent) = std::env::var(ACCENT_VAR) {
+        config.appearance.accent = accent;
+    }
+    config
+}
+
+/// Whether `NIMBO_FAKE_LOCK` has the `offer` token: the run opens with the
+/// "Protect this account" offer that follows a first sign-in.
+pub fn offers_protection() -> bool {
+    std::env::var(LOCK_VAR)
+        .unwrap_or_default()
+        .split(',')
+        .any(|part| part.trim() == "offer")
 }
