@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use crate::model::{DriveFile, FILE_FIELDS, FilePage};
 use crate::request::ApiRequest;
-use crate::{DriveClient, DriveError, Query};
+use crate::{DriveClient, DriveError, Query, SearchSpec};
 
 /// Which corpus a listing searches.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -48,6 +48,11 @@ impl ListParams {
     /// Non-trashed items whose name contains `text`.
     pub fn search(text: &str) -> Self {
         Self::with_query(Query::name_contains(text))
+    }
+
+    /// Non-trashed items matching every part of `spec`.
+    pub fn advanced_search(spec: &SearchSpec) -> Self {
+        Self::with_query(Query::search(spec))
     }
 
     /// Items in the trash.
