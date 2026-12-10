@@ -9,7 +9,6 @@ accept = "OK"
 close = "Close"
 save = "Save"
 retry = "Retry"
-loading = "Loading…"
 coming_soon = "Coming soon"
 none = "—"
 
@@ -24,15 +23,17 @@ more = "More"
 shared_drives = "Shared drives"
 trash = "Trash"
 storage = "Storage"
-storage_usage = "{used} / {total}"
+storage_usage = "{used} of {total} used"
 storage_used = "{used} used"
 appearance = "Appearance"
 
 [account]
 switcher = "Accounts"
 add = "Add another account"
-sign_out = "Sign out of {email}"
+sign_out = "Sign out"
 session_expired = "Session expired"
+security = "Security and lock…"
+lock_all = "Lock all accounts"
 
 [header]
 back = "Back"
@@ -43,8 +44,9 @@ sort = "Sort"
 filter = "Filter"
 details = "Details panel"
 transfers = "Transfers"
-grid_view = "Grid view"
-list_view = "List view"
+view_table = "Table view"
+view_compact = "Compact table"
+view_grid = "Grid view"
 
 [window]
 minimize = "Minimize"
@@ -58,6 +60,8 @@ name = "Name"
 modified = "Modified"
 type = "Type"
 size = "Size"
+trash_notice = "Items are deleted forever after 30 days."
+empty_trash = "Empty trash"
 
 [types]
 folder = "Folder"
@@ -96,6 +100,10 @@ oct = "Oct"
 nov = "Nov"
 dec = "Dec"
 
+[number]
+decimal_separator = "."
+thousands_separator = ","
+
 [units]
 byte = "B"
 kilobyte = "KB"
@@ -132,11 +140,23 @@ share = "Share"
 rename = "Rename"
 trash = "Trash"
 clear = "Clear selection"
+restore = "Restore"
+delete_permanently = "Delete permanently"
+
+[toast]
+action_failed = "The change was reverted: {reason}"
+trash_emptied = "Trash emptied"
+shared_link = "Anyone with the link can now open it"
+shared_person = "Invitation sent"
+unshared_link = "The link is no longer public"
+public_link_copied = "Public link copied: anyone with the link can view it"
+folders_not_downloaded = "Folders cannot be downloaded"
 
 [context_menu]
 open = "Open"
 open_in_browser = "Open in browser"
 copy_link = "Copy link"
+share_public = "Copy public link"
 star = "Star"
 unstar = "Remove from starred"
 restore = "Restore"
@@ -248,9 +268,20 @@ confirm = "Create"
 
 [dialog.share]
 title = "Share"
+general_access = "General access"
+people = "People with access"
+people_error = "Could not read who has access"
+owner = "Owner"
+organizer = "Organizer"
+restricted_hint = "Only people with access can open it"
+anyone_hint_reader = "Anyone with the link can view it"
+anyone_hint_commenter = "Anyone with the link can comment"
+anyone_hint_writer = "Anyone with the link can edit it"
+link_public_copied = "Public link copied"
 anyone_with_link = "Anyone with the link"
 restricted = "Restricted"
 viewer = "Viewer"
+commenter = "Commenter"
 editor = "Editor"
 invite_label = "Invite by email"
 invite_placeholder = "email@example.com"
@@ -286,3 +317,218 @@ denied = "Access was declined on the Google consent screen."
 timed_out = "Signing in took too long. Please try again."
 generic = "Something went wrong while signing in. Please try again."
 close = "Close"
+
+[storage]
+title = "Storage"
+video = "Video"
+images = "Images"
+audio = "Audio"
+documents = "Documents"
+archives = "Archives"
+other = "Other"
+free = "Free"
+of_total = "of {total}"
+percent_used = "{value}% used"
+
+[updates]
+ready = "Update ready"
+version = "Nimbo {version} · What's new"
+restart = "Restart to update"
+
+[path_bar]
+placeholder = "Path or Drive link"
+not_found = "“{name}” doesn't exist"
+shared_drive = "Shared drive paths can't be typed"
+unknown_link = "That link isn't in this Drive"
+failed = "Could not open the path: {reason}"
+
+[advanced_filter]
+modified = "Modified"
+today = "Today"
+last_7_days = "Last 7 days"
+last_30_days = "Last 30 days"
+this_year = "This year"
+owner = "Owner"
+owner_me = "Me"
+owner_others = "Other people"
+owner_chip_me = "Owner: me"
+owner_chip_others = "Owner: other people"
+in_contents = "Search file contents"
+in_contents_hint = "Only when searching all of Drive"
+in_contents_chip = "In contents"
+searching = "Searching Drive…"
+clear = "Clear filters"
+contents_failed = "Could not search inside files"
+
+[palette]
+placeholder = "Search folders and commands…"
+recent = "Recent"
+commands = "Commands"
+search_everywhere = "Search all of Drive for “{query}”"
+hint_navigate = "navigate"
+hint_open = "open"
+hint_close = "close"
+new_folder = "New folder"
+upload_files = "Upload files"
+upload_folder = "Upload folder"
+go_to = "Go to {place}"
+switch_account = "Switch to {email}"
+toggle_details = "Details panel"
+view_table = "Table view"
+view_compact = "Compact view"
+view_grid = "Grid view"
+theme = "Theme: {name}"
+accent = "Accent: {name}"
+empty_trash = "Empty trash"
+lock_now = "Lock now"
+lock_all = "Lock all accounts"
+security = "Security and lock…"
+
+[drag_out]
+failed = "Could not drag the files out: {reason}"
+too_many = "Up to {limit} files. Use Download."
+read_failed = "A file could not be read from Google Drive: {reason}"
+
+[drag_out.skipped]
+one = "1 item could not be dragged out"
+other = "{count} items could not be dragged out"
+
+[cleanup]
+title = "Free up space"
+tab_largest = "Largest files"
+tab_duplicates = "Duplicates"
+location = "Location"
+select_copies = "Select copies"
+select_copies_hint = "Keeps the oldest in each group"
+duplicates_summary = "{size} can be reclaimed"
+copies_each = "{count} copies of {size}"
+group_reclaim = "{size} reclaimable"
+trash = "Move to trash"
+trash_hint = "Files keep using space until you empty the trash."
+empty_largest_title = "No large files"
+empty_largest_text = "Your biggest files show up here."
+empty_duplicates_title = "No duplicates"
+empty_duplicates_text = "Repeated files show up here."
+open_link = "Free up space"
+
+[cleanup.groups]
+one = "1 group of duplicates"
+other = "{count} groups of duplicates"
+
+[cleanup.confirm]
+title = "Move to trash"
+confirm = "Move to trash"
+
+[cleanup.confirm.text]
+one = "{name} ({size}) will go to the trash."
+other = "{count} files ({size}) will go to the trash."
+
+[cleanup.largest_summary]
+one = "{size} in your largest file"
+other = "{size} in your {count} largest files"
+
+[dialog.lock_wiped]
+title = "Local data erased"
+text = "Nimbo erased what it kept for this account on this computer. Your Google Drive content has not changed. Sign in again to keep using it."
+sign_in = "Sign in"
+
+[lock]
+password_placeholder = "Password"
+unlock = "Unlock"
+checking = "Checking…"
+biometric_reason = "Unlock your account in Nimbo"
+unlock_with = "Unlock with {method}"
+biometric_waiting = "Waiting for {method}…"
+forgot = "Forgot your password?"
+switch_account = "Switch account"
+forgot_title = "Forgot your password?"
+forgot_text = "Nimbo will erase this account's data on this computer and you'll sign in with Google again."
+forgot_reassure = "Your files in Drive aren't touched."
+forgot_confirm = "Erase and sign in again"
+wiping = "Erasing local data…"
+
+[lock.method]
+windows_hello = "Windows Hello"
+touch_id = "Touch ID"
+other = "fingerprint"
+
+[lock.error]
+wrong_password = "Wrong password."
+wait = "Too many attempts. Wait {time}."
+biometric_cancelled = "Verification cancelled."
+biometric_unavailable = "{method} isn't available."
+generic = "Could not unlock. Try again."
+wipe_failed = "Could not erase the local data. Try again."
+
+[lock.error.attempts_left]
+one = "{count} attempt left before local data is erased."
+other = "{count} attempts left before local data is erased."
+
+[lock.strength]
+label = "Strength: {level}"
+weak = "weak"
+fair = "fair"
+good = "good"
+strong = "excellent"
+
+[security]
+title = "Security and lock"
+intro = "Hides your files until you enter your password."
+no_recovery = "If you forget it, you'll have to sign in again. Your files in Drive aren't touched."
+status_on = "On"
+status_off = "Off"
+password = "Password"
+password_repeat = "Repeat the password"
+password_current = "Current password"
+password_new = "New password"
+min_length = "At least {count} characters."
+enable = "Turn on lock"
+lock_now = "Lock now"
+change_password = "Change password"
+change_title = "Change password"
+change_confirm = "Save password"
+changed = "Password changed."
+disable = "Turn off lock…"
+disable_title = "Turn off the lock"
+disable_text = "Enter your password to turn off the lock."
+disable_confirm = "Turn off lock"
+back = "Back"
+
+[security.biometric]
+title = "Unlock with {method}"
+failed = "Could not turn on {method}."
+
+[security.progress]
+enabling_title = "Protecting your account"
+enabling_text = "This only happens once."
+disabling_title = "Removing the protection"
+disabling_text = "One moment…"
+percent = "{percent}%"
+
+[security.error]
+wrong_password = "Wrong password."
+wait = "Too many attempts. Try again in a moment."
+too_short = "Use at least {count} characters."
+mismatch = "The passwords do not match."
+generic = "The operation could not be completed. Try again."
+
+[security.idle]
+title = "Lock when idle"
+minutes = "{count} min"
+
+[security.options]
+os_lock = "Lock with the computer"
+os_lock_text = "When the computer locks or sleeps."
+minimize = "Lock on minimize"
+strict = "Strict mode"
+strict_text = "Forgets the key and pauses sync."
+hide_email = "Hide the email when locked"
+wipe = "Erase data after failed attempts"
+wipe_text = "Erases this account's local data."
+wipe_count = "{count}"
+
+[security.offer]
+title = "Protect this account"
+text = "A password hides your files while you're away."
+protect = "Protect now"
+later = "Not now"

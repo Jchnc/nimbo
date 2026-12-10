@@ -9,3 +9,8 @@ application = "Nimbo"
 
 repository = "https://github.com/Jchnc/nimbo"
 readme_setup_url = "https://github.com/Jchnc/nimbo#configuration"
+
+# Self-update: the GitHub API endpoint of the latest release and the ending
+# of the installer asset for this platform.
+releases_api = "https://api.github.com/repos/Jchnc/nimbo/releases/latest"
+installer_suffix = "-windows-x64.msi"

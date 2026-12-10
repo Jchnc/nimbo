@@ -10,7 +10,7 @@ use std::pin::pin;
 
 use futures::TryStreamExt;
 use nimbo_core::{DriveId, FOLDER_MIME, FileEntry, FileId};
-use nimbo_drive_api::{DriveClient, DriveError, ListParams, ListScope};
+use nimbo_drive_api::{DriveClient, DriveError, ListParams, ListScope, SearchSpec};
 
 /// Upper bound when walking up a folder chain, against cyclic data.
 const MAX_TRAIL_DEPTH: usize = 64;
@@ -100,8 +100,8 @@ pub async fn list_folder(
 }
 
 /// Name search straight from the API, for when the cache is not complete yet.
-pub async fn search(client: &DriveClient, text: &str) -> Result<Vec<FileEntry>, DriveError> {
-    collect(client, ListParams::search(text)).await
+pub async fn search(client: &DriveClient, spec: &SearchSpec) -> Result<Vec<FileEntry>, DriveError> {
+    collect(client, ListParams::advanced_search(spec)).await
 }
 
 async fn collect(client: &DriveClient, params: ListParams) -> Result<Vec<FileEntry>, DriveError> {

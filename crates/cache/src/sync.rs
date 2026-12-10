@@ -15,6 +15,7 @@ use nimbo_core::{FileEntry, FileId};
 use nimbo_drive_api::model::StorageQuota;
 use nimbo_drive_api::{DriveClient, DriveError, ListParams};
 use tokio::sync::{broadcast, mpsc, watch};
+use tokio::time::MissedTickBehavior;
 use tracing::{debug, info, warn};
 
 use crate::state::keys;
@@ -123,16 +124,20 @@ impl SyncEngine {
     }
 }
 
-async fn run(shared: Arc<Shared>, mut inbox: mpsc::Receiver<Command>, interval: Duration) {
+/// Runs a step on a fixed cadence; on-demand requests add a step without
+/// shifting the schedule.
+async fn run(shared: Arc<Shared>, mut inbox: mpsc::Receiver<Command>, period: Duration) {
+    let mut ticks = tokio::time::interval(period);
+    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
-        shared.step().await;
         tokio::select! {
+            _ = ticks.tick() => {}
             command = inbox.recv() => match command {
                 Some(Command::SyncNow) => debug!("sync requested"),
                 None => return,
             },
-            () = tokio::time::sleep(interval) => {}
         }
+        shared.step().await;
     }
 }
 

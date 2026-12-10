@@ -1,0 +1,5 @@
+<WixLocalization Culture="es-ES" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="DowngradeError" Value="Ya hay instalada una versión más reciente de Nimbo." />
+  <String Id="LaunchNimbo" Value="Abrir Nimbo" />
+  <String Id="ShortcutDescription" Value="Un gestor de archivos de Google Drive rápido y nativo" />
+</WixLocalization>

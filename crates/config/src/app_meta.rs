@@ -19,6 +19,10 @@ pub struct AppMeta {
     pub repository: String,
     /// Where the OAuth credentials setup is documented.
     pub readme_setup_url: String,
+    /// GitHub API endpoint of the latest release.
+    pub releases_api: String,
+    /// Ending of the installer asset name for this platform.
+    pub installer_suffix: String,
 }
 
 impl AppMeta {

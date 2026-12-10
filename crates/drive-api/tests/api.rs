@@ -396,6 +396,48 @@ async fn creates_permissions() {
 }
 
 #[tokio::test]
+async fn lists_and_deletes_permissions() {
+    let h = harness().await;
+    Mock::given(method("GET"))
+        .and(path("/drive/v3/files/f1/permissions"))
+        .and(query_param_is_missing("pageToken"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "nextPageToken": "n",
+            "permissions": [{
+                "id": "p1", "type": "user", "role": "owner",
+                "emailAddress": "me@example.com", "displayName": "Me"
+            }]
+        })))
+        .mount(&h.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/drive/v3/files/f1/permissions"))
+        .and(query_param("pageToken", "n"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "permissions": [{ "id": "anyoneWithLink", "type": "anyone", "role": "reader" }]
+        })))
+        .mount(&h.server)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path("/drive/v3/files/f1/permissions/anyoneWithLink"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&h.server)
+        .await;
+
+    let all = h.client.permissions_list(&"f1".into()).await.unwrap();
+    assert_eq!(all.len(), 2);
+    assert_eq!(all[0].display_name.as_deref(), Some("Me"));
+    assert_eq!(all[0].granted_role(), None);
+    assert!(all[1].is_anyone());
+    assert_eq!(all[1].granted_role(), Some(Role::Reader));
+    h.client
+        .permission_delete(&"f1".into(), "anyoneWithLink")
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn lists_shared_drives_across_pages() {
     let h = harness().await;
     Mock::given(method("GET"))

@@ -9,7 +9,6 @@ accept = "Aceptar"
 close = "Cerrar"
 save = "Guardar"
 retry = "Reintentar"
-loading = "Cargando…"
 coming_soon = "Próximamente"
 none = "—"
 
@@ -24,15 +23,17 @@ more = "Más"
 shared_drives = "Unidades compartidas"
 trash = "Papelera"
 storage = "Almacenamiento"
-storage_usage = "{used} / {total}"
+storage_usage = "{used} de {total} usados"
 storage_used = "{used} usados"
 appearance = "Apariencia"
 
 [account]
 switcher = "Cuentas"
 add = "Añadir otra cuenta"
-sign_out = "Cerrar sesión de {email}"
+sign_out = "Cerrar sesión"
 session_expired = "Sesión expirada"
+security = "Seguridad y bloqueo…"
+lock_all = "Bloquear todas las cuentas"
 
 [header]
 back = "Atrás"
@@ -43,8 +44,9 @@ sort = "Ordenar"
 filter = "Filtrar"
 details = "Panel de detalles"
 transfers = "Transferencias"
-grid_view = "Vista de cuadrícula"
-list_view = "Vista de lista"
+view_table = "Vista de tabla"
+view_compact = "Tabla compacta"
+view_grid = "Vista de cuadrícula"
 
 [window]
 minimize = "Minimizar"
@@ -58,6 +60,8 @@ name = "Nombre"
 modified = "Modificado"
 type = "Tipo"
 size = "Tamaño"
+trash_notice = "Los elementos se eliminan para siempre a los 30 días."
+empty_trash = "Vaciar papelera"
 
 [types]
 folder = "Carpeta"
@@ -96,6 +100,10 @@ oct = "oct"
 nov = "nov"
 dec = "dic"
 
+[number]
+decimal_separator = ","
+thousands_separator = "."
+
 [units]
 byte = "B"
 kilobyte = "KB"
@@ -132,11 +140,23 @@ share = "Compartir"
 rename = "Renombrar"
 trash = "Papelera"
 clear = "Quitar selección"
+restore = "Restaurar"
+delete_permanently = "Eliminar definitivamente"
+
+[toast]
+action_failed = "Se revirtió el cambio: {reason}"
+trash_emptied = "Papelera vaciada"
+shared_link = "Cualquiera con el enlace ya puede abrirlo"
+shared_person = "Invitación enviada"
+unshared_link = "El enlace ya no es público"
+public_link_copied = "Enlace público copiado: cualquiera con el enlace puede verlo"
+folders_not_downloaded = "Las carpetas no se pueden descargar"
 
 [context_menu]
 open = "Abrir"
 open_in_browser = "Abrir en el navegador"
 copy_link = "Copiar enlace"
+share_public = "Copiar enlace público"
 star = "Destacar"
 unstar = "Quitar de destacados"
 restore = "Restaurar"
@@ -248,9 +268,20 @@ confirm = "Crear"
 
 [dialog.share]
 title = "Compartir"
+general_access = "Acceso general"
+people = "Personas con acceso"
+people_error = "No se pudo leer quién tiene acceso"
+owner = "Propietario"
+organizer = "Organizador"
+restricted_hint = "Solo las personas con acceso pueden abrirlo"
+anyone_hint_reader = "Cualquier persona con el enlace puede verlo"
+anyone_hint_commenter = "Cualquier persona con el enlace puede comentar"
+anyone_hint_writer = "Cualquier persona con el enlace puede editarlo"
+link_public_copied = "Enlace público copiado"
 anyone_with_link = "Cualquiera con el enlace"
 restricted = "Restringido"
 viewer = "Lector"
+commenter = "Comentarista"
 editor = "Editor"
 invite_label = "Invitar por correo"
 invite_placeholder = "correo@ejemplo.com"
@@ -286,3 +317,218 @@ denied = "Se rechazó el acceso en la pantalla de consentimiento de Google."
 timed_out = "El inicio de sesión tardó demasiado. Inténtalo de nuevo."
 generic = "Ocurrió un error al iniciar sesión. Inténtalo de nuevo."
 close = "Cerrar"
+
+[storage]
+title = "Almacenamiento"
+video = "Video"
+images = "Imágenes"
+audio = "Audio"
+documents = "Documentos"
+archives = "Comprimidos"
+other = "Otros"
+free = "Libre"
+of_total = "de {total}"
+percent_used = "{value} % usado"
+
+[updates]
+ready = "Actualización lista"
+version = "Nimbo {version} · Novedades"
+restart = "Reiniciar y actualizar"
+
+[path_bar]
+placeholder = "Ruta o enlace de Drive"
+not_found = "No existe «{name}»"
+shared_drive = "No se pueden escribir rutas de unidades compartidas"
+unknown_link = "Ese enlace no está en este Drive"
+failed = "No se pudo abrir la ruta: {reason}"
+
+[advanced_filter]
+modified = "Modificado"
+today = "Hoy"
+last_7_days = "Últimos 7 días"
+last_30_days = "Últimos 30 días"
+this_year = "Este año"
+owner = "Propietario"
+owner_me = "Yo"
+owner_others = "Otras personas"
+owner_chip_me = "Propietario: yo"
+owner_chip_others = "Propietario: otras personas"
+in_contents = "Buscar en el contenido"
+in_contents_hint = "Solo al buscar en todo Drive"
+in_contents_chip = "En el contenido"
+searching = "Buscando en Drive…"
+clear = "Quitar filtros"
+contents_failed = "No se pudo buscar dentro de los archivos"
+
+[palette]
+placeholder = "Buscar carpetas y comandos…"
+recent = "Recientes"
+commands = "Comandos"
+search_everywhere = "Buscar «{query}» en todo Drive"
+hint_navigate = "navegar"
+hint_open = "abrir"
+hint_close = "cerrar"
+new_folder = "Nueva carpeta"
+upload_files = "Subir archivos"
+upload_folder = "Subir carpeta"
+go_to = "Ir a {place}"
+switch_account = "Cambiar a {email}"
+toggle_details = "Panel de detalles"
+view_table = "Vista de tabla"
+view_compact = "Vista compacta"
+view_grid = "Vista de cuadrícula"
+theme = "Tema: {name}"
+accent = "Acento: {name}"
+empty_trash = "Vaciar la papelera"
+lock_now = "Bloquear ahora"
+lock_all = "Bloquear todas las cuentas"
+security = "Seguridad y bloqueo…"
+
+[drag_out]
+failed = "No se pudieron arrastrar los archivos: {reason}"
+too_many = "Máximo {limit} archivos. Usa Descargar."
+read_failed = "No se pudo leer un archivo de Google Drive: {reason}"
+
+[drag_out.skipped]
+one = "1 elemento no se pudo arrastrar"
+other = "{count} elementos no se pudieron arrastrar"
+
+[cleanup]
+title = "Liberar espacio"
+tab_largest = "Archivos grandes"
+tab_duplicates = "Duplicados"
+location = "Ubicación"
+select_copies = "Seleccionar copias"
+select_copies_hint = "Conserva la más antigua de cada grupo"
+duplicates_summary = "{size} recuperables"
+copies_each = "{count} copias de {size}"
+group_reclaim = "{size} recuperables"
+trash = "Mover a la papelera"
+trash_hint = "Los archivos siguen ocupando espacio hasta que vacíes la papelera."
+empty_largest_title = "No hay archivos grandes"
+empty_largest_text = "Aquí verás lo que más espacio ocupa."
+empty_duplicates_title = "No hay duplicados"
+empty_duplicates_text = "Aquí verás los archivos repetidos."
+open_link = "Liberar espacio"
+
+[cleanup.groups]
+one = "1 grupo de duplicados"
+other = "{count} grupos de duplicados"
+
+[cleanup.confirm]
+title = "Mover a la papelera"
+confirm = "Mover a la papelera"
+
+[cleanup.confirm.text]
+one = "{name} ({size}) irá a la papelera."
+other = "{count} archivos ({size}) irán a la papelera."
+
+[cleanup.largest_summary]
+one = "{size} en tu archivo más grande"
+other = "{size} en tus {count} archivos más grandes"
+
+[dialog.lock_wiped]
+title = "Datos locales borrados"
+text = "Nimbo borró lo que guardaba de esta cuenta en este equipo. Tu contenido de Google Drive no ha cambiado. Inicia sesión de nuevo para volver a usarla."
+sign_in = "Iniciar sesión"
+
+[lock]
+password_placeholder = "Contraseña"
+unlock = "Desbloquear"
+checking = "Comprobando…"
+biometric_reason = "Desbloquear tu cuenta en Nimbo"
+unlock_with = "Desbloquear con {method}"
+biometric_waiting = "Esperando a {method}…"
+forgot = "¿Olvidaste la contraseña?"
+switch_account = "Cambiar de cuenta"
+forgot_title = "¿Olvidaste la contraseña?"
+forgot_text = "Nimbo borrará los datos de esta cuenta en este equipo y volverás a iniciar sesión con Google."
+forgot_reassure = "Tus archivos en Drive no se tocan."
+forgot_confirm = "Borrar y volver a entrar"
+wiping = "Borrando los datos locales…"
+
+[lock.method]
+windows_hello = "Windows Hello"
+touch_id = "Touch ID"
+other = "la huella digital"
+
+[lock.error]
+wrong_password = "Contraseña incorrecta."
+wait = "Demasiados intentos. Espera {time}."
+biometric_cancelled = "Verificación cancelada."
+biometric_unavailable = "{method} no está disponible."
+generic = "No se pudo desbloquear. Inténtalo de nuevo."
+wipe_failed = "No se pudieron borrar los datos locales. Inténtalo de nuevo."
+
+[lock.error.attempts_left]
+one = "Queda {count} intento antes de borrar los datos locales."
+other = "Quedan {count} intentos antes de borrar los datos locales."
+
+[lock.strength]
+label = "Seguridad: {level}"
+weak = "débil"
+fair = "aceptable"
+good = "buena"
+strong = "excelente"
+
+[security]
+title = "Seguridad y bloqueo"
+intro = "Oculta tus archivos hasta que escribas tu contraseña."
+no_recovery = "Si olvidas la contraseña, tendrás que volver a iniciar sesión. Tus archivos en Drive no se tocan."
+status_on = "Activado"
+status_off = "Desactivado"
+password = "Contraseña"
+password_repeat = "Repite la contraseña"
+password_current = "Contraseña actual"
+password_new = "Nueva contraseña"
+min_length = "Al menos {count} caracteres."
+enable = "Activar bloqueo"
+lock_now = "Bloquear ahora"
+change_password = "Cambiar contraseña"
+change_title = "Cambiar contraseña"
+change_confirm = "Guardar contraseña"
+changed = "Contraseña cambiada."
+disable = "Desactivar bloqueo…"
+disable_title = "Desactivar el bloqueo"
+disable_text = "Escribe tu contraseña para quitar el bloqueo."
+disable_confirm = "Desactivar bloqueo"
+back = "Atrás"
+
+[security.biometric]
+title = "Desbloquear con {method}"
+failed = "No se pudo activar {method}."
+
+[security.progress]
+enabling_title = "Protegiendo tu cuenta"
+enabling_text = "Solo ocurre una vez."
+disabling_title = "Quitando la protección"
+disabling_text = "Un momento…"
+percent = "{percent} %"
+
+[security.error]
+wrong_password = "Contraseña incorrecta."
+wait = "Demasiados intentos. Inténtalo de nuevo en un momento."
+too_short = "Usa al menos {count} caracteres."
+mismatch = "Las contraseñas no coinciden."
+generic = "No se pudo completar la operación. Inténtalo de nuevo."
+
+[security.idle]
+title = "Bloquear tras inactividad"
+minutes = "{count} min"
+
+[security.options]
+os_lock = "Bloquear con el equipo"
+os_lock_text = "Al bloquear o suspender el equipo."
+minimize = "Bloquear al minimizar"
+strict = "Modo estricto"
+strict_text = "Olvida la clave y pausa la sincronización."
+hide_email = "Ocultar el correo al bloquear"
+wipe = "Borrar datos tras intentos fallidos"
+wipe_text = "Borra los datos locales de esta cuenta."
+wipe_count = "{count}"
+
+[security.offer]
+title = "Protege esta cuenta"
+text = "Una contraseña oculta tus archivos cuando no estás."
+protect = "Proteger ahora"
+later = "Ahora no"

@@ -364,6 +364,19 @@ fn root_folders_and_child_counts() {
 }
 
 #[test]
+fn folder_rows_list_every_live_folder() {
+    let (_dir, db) = seeded();
+    let mut rows = db.folder_rows().unwrap();
+    rows.sort_by(|a, b| a.name.cmp(&b.name));
+    let names: Vec<_> = rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, ["Docs", "Photos", "Specs"]);
+    let specs = rows.iter().find(|row| row.name == "Specs").unwrap();
+    assert_eq!(specs.parent_id, Some(id("d")));
+    db.set_trashed(&id("ph"), true).unwrap();
+    assert_eq!(db.folder_rows().unwrap().len(), 2);
+}
+
+#[test]
 fn shortcuts_present_their_cached_target() {
     let (_dir, db) = open_temp();
     let mut target = file("t", "movie.mkv", Some("far"), 9_000, 5);
@@ -575,4 +588,34 @@ fn listing_a_huge_folder_is_fast() {
     let counts = db.filter_counts(&view, &ListOptions::default()).unwrap();
     assert_eq!(counts[&FileFilter::Images], 1_000);
     assert!(started.elapsed().as_millis() < 200);
+}
+
+#[test]
+fn storage_by_kind_sums_owned_untrashed_files() {
+    let (_dir, db) = open_temp();
+    let owned = |id: &str, size: u64, kind: FileKind| {
+        let mut entry = file(id, id, Some("root"), size, 1);
+        entry.kind = kind;
+        entry.owned_by_me = true;
+        entry
+    };
+    let mut trashed = owned("t", 900, FileKind::Video);
+    trashed.trashed = true;
+    let mut foreign = owned("f", 800, FileKind::Video);
+    foreign.owned_by_me = false;
+    let mut folder = folder("d", "Docs", Some("root"));
+    folder.owned_by_me = true;
+    db.upsert_files(&[
+        owned("v1", 100, FileKind::Video),
+        owned("v2", 50, FileKind::Video),
+        owned("i", 7, FileKind::Image),
+        trashed,
+        foreign,
+        folder,
+    ])
+    .unwrap();
+    let totals = db.storage_by_kind().unwrap();
+    assert_eq!(totals.get(&FileKind::Video), Some(&150));
+    assert_eq!(totals.get(&FileKind::Image), Some(&7));
+    assert_eq!(totals.len(), 2);
 }

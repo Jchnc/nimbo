@@ -21,6 +21,14 @@ use crate::{CacheDb, Result, sql};
 /// Number of entries the Recent view shows unless the caller says otherwise.
 pub const DEFAULT_RECENT_LIMIT: u32 = 100;
 
+/// A folder reduced to what building paths needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FolderRow {
+    pub id: FileId,
+    pub name: String,
+    pub parent_id: Option<FileId>,
+}
+
 /// How a listing is filtered and ordered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListOptions {
@@ -137,7 +145,8 @@ fn view_select(conn: &Connection, view: &View, recent_limit: u32) -> Result<Opti
         View::Starred => select.clauses.push(sql::VIEW_STARRED.to_owned()),
         View::SharedWithMe => select.clauses.push(sql::VIEW_SHARED_WITH_ME.to_owned()),
         View::Trash => select.clauses.push(sql::VIEW_TRASH.to_owned()),
-        View::SharedDrives => return Ok(None),
+        // The cleanup view is assembled by `cleanup`, not selected with filters.
+        View::SharedDrives | View::Cleanup => return Ok(None),
     }
     Ok(Some(select))
 }
@@ -229,6 +238,26 @@ impl CacheDb {
         Ok(counts)
     }
 
+    /// Every folder that is not in the trash, unordered, for searching by
+    /// name and path without reading whole entries.
+    pub fn folder_rows(&self) -> Result<Vec<FolderRow>> {
+        self.read(|conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT id, name, parent_id FROM files WHERE mime_type = ?1 AND trashed = 0",
+            )?;
+            let rows = stmt.query_map([nimbo_core::FOLDER_MIME], |row| {
+                let id: String = row.get(0)?;
+                let parent: Option<String> = row.get(2)?;
+                Ok(FolderRow {
+                    id: FileId::new(id),
+                    name: row.get(1)?,
+                    parent_id: parent.map(FileId::new),
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+    }
+
     /// Number of visible children of `folder`, for the details panel.
     pub fn child_count(&self, folder: &FileId) -> Result<usize> {
         self.read(|conn| {
@@ -270,6 +299,29 @@ impl CacheDb {
             ..ListOptions::default()
         };
         self.list(&View::MyDriveRoot, &options)
+    }
+
+    /// Bytes of the files owned by the account that are not in the trash,
+    /// per kind. Google-native documents have no size and count as zero;
+    /// kinds without any bytes are absent.
+    pub fn storage_by_kind(&self) -> Result<HashMap<nimbo_core::FileKind, u64>> {
+        self.read(|conn| {
+            let mut stmt = conn.prepare_cached(sql::STORAGE_BY_KIND)?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            })?;
+            let mut totals = HashMap::new();
+            for row in rows {
+                let (kind, bytes) = row?;
+                let kind =
+                    nimbo_core::FileKind::from_name(&kind).unwrap_or(nimbo_core::FileKind::Other);
+                let bytes = u64::try_from(bytes).unwrap_or(0);
+                if bytes > 0 {
+                    *totals.entry(kind).or_default() += bytes;
+                }
+            }
+            Ok(totals)
+        })
     }
 
     /// One entry, with shortcut resolution as in [`list`](Self::list).

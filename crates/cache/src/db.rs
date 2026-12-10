@@ -4,14 +4,25 @@ use std::fmt;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use nimbo_vault::AccountKey;
 use rusqlite::functions::FunctionFlags;
 use rusqlite::{Connection, OpenFlags};
 
+use crate::crypto::unlock_connection;
 use crate::migrations::migrate;
 use crate::{CacheError, Result};
 
 /// Milliseconds SQLite waits on a locked database before failing.
 const BUSY_TIMEOUT_MS: u64 = 5_000;
+
+/// Size of each connection's page cache in KiB (64 MiB).
+///
+/// Encrypted pages are decrypted on every read from disk, so a cache large
+/// enough for a whole account keeps repeated scans (name search, the cleanup
+/// queries, the folder list) at plain-database speed: measured with the
+/// `bench_encryption` example, 3x to 6x slower without it, within noise with
+/// it. SQLite allocates the cache lazily, so small accounts use far less.
+const PAGE_CACHE_KIB: i64 = 64 * 1024;
 
 /// Handle to one account's cache database.
 ///
@@ -43,15 +54,31 @@ impl fmt::Debug for CacheDb {
 }
 
 impl CacheDb {
-    /// Opens (creating it if needed) the database at `path` and migrates it.
+    /// Opens (creating it if needed) the unencrypted database at `path` and migrates it.
     ///
     /// Parent directories are created. The caller builds the path, normally
-    /// `<data_dir>/accounts/<id>/cache.db`.
+    /// `<data_dir>/accounts/<id>/cache.db`. Equivalent to [`CacheDb::open_with_key`]
+    /// without a key.
     pub fn open(path: &Path) -> Result<Self> {
+        Self::open_with_key(path, None)
+    }
+
+    /// Opens (creating it if needed) the database at `path` and migrates it.
+    ///
+    /// With a `key` the file is an SQLCipher database encrypted with a key
+    /// derived from it; the key is applied to the writer and the reader
+    /// connection before anything else. Without one the database is plain.
+    ///
+    /// # Errors
+    /// [`CacheError::WrongKey`] when the key does not open the file,
+    /// [`CacheError::NotEncrypted`] when a key is given for a plain file and
+    /// [`CacheError::KeyRequired`] when the file is encrypted and no key is given.
+    pub fn open_with_key(path: &Path, key: Option<&AccountKey>) -> Result<Self> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
         let mut writer = Connection::open(path)?;
+        unlock_connection(&writer, key, path)?;
         writer
             .pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
         writer.pragma_update(None, "synchronous", "NORMAL")?;
@@ -62,6 +89,7 @@ impl CacheDb {
             path,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
+        unlock_connection(&reader, key, path)?;
         configure(&reader)?;
 
         Ok(Self {
@@ -109,6 +137,7 @@ fn lock(mutex: &Mutex<Connection>) -> MutexGuard<'_, Connection> {
 fn configure(conn: &Connection) -> Result<()> {
     conn.busy_timeout(std::time::Duration::from_millis(BUSY_TIMEOUT_MS))?;
     conn.pragma_update(None, "temp_store", "MEMORY")?;
+    conn.pragma_update(None, "cache_size", -PAGE_CACHE_KIB)?;
     conn.create_scalar_function(
         crate::sql::CONTAINS_FN,
         2,

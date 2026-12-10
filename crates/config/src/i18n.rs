@@ -37,10 +37,52 @@ impl I18n {
 
     /// Like [`I18n::plural`], also filling `{count}` and any extra placeholders.
     pub fn plural_with(&self, key: &str, count: u64, args: &[(&str, &str)]) -> String {
-        let number = count.to_string();
+        let number = self.format_count(count);
         let mut all = vec![("count", number.as_str())];
         all.extend_from_slice(args);
         interpolate(self.plural(key, count), &all)
+    }
+
+    /// The decimal mark of the language (`number.decimal_separator`).
+    pub fn decimal_separator(&self) -> &str {
+        self.entries
+            .get("number.decimal_separator")
+            .map_or(".", String::as_str)
+    }
+
+    /// `value` with the language's thousands separator, such as "1.039" or
+    /// "1,039". Numbers below 1000 are left as they are.
+    pub fn format_count(&self, value: u64) -> String {
+        let separator = self
+            .entries
+            .get("number.thousands_separator")
+            .map_or(",", String::as_str);
+        let digits = value.to_string();
+        let mut out = String::with_capacity(digits.len() + digits.len() / 3 * separator.len());
+        for (index, digit) in digits.chars().enumerate() {
+            if index > 0 && (digits.len() - index).is_multiple_of(3) {
+                out.push_str(separator);
+            }
+            out.push(digit);
+        }
+        out
+    }
+
+    /// A decimal number with `fraction_digits` decimals and the language's
+    /// separators, such as "165,9" or "1,024.5".
+    pub fn format_decimal(&self, value: f64, fraction_digits: usize) -> String {
+        let text = format!("{:.*}", fraction_digits, value.max(0.));
+        let (whole, fraction) = match text.split_once('.') {
+            Some((whole, fraction)) => (whole, Some(fraction)),
+            None => (text.as_str(), None),
+        };
+        let whole = whole
+            .parse::<u64>()
+            .map_or_else(|_| whole.to_owned(), |whole| self.format_count(whole));
+        match fraction {
+            Some(fraction) => format!("{whole}{}{fraction}", self.decimal_separator()),
+            None => whole,
+        }
     }
 
     /// Iterates every flattened key in sorted order.
@@ -130,6 +172,24 @@ mod tests {
         let i18n = sample();
         assert_eq!(i18n.t_with("greeting", &[("name", "Ana")]), "Hello Ana");
         assert_eq!(i18n.t_with("greeting", &[]), "Hello {name}");
+    }
+
+    #[test]
+    fn formats_numbers_with_the_language_separators() {
+        let es = embedded::i18n("es").unwrap();
+        let en = embedded::i18n("en").unwrap();
+        assert_eq!(es.format_count(1_039), "1.039");
+        assert_eq!(en.format_count(1_039), "1,039");
+        assert_eq!(es.format_count(999), "999");
+        assert_eq!(es.format_count(1_234_567), "1.234.567");
+        assert_eq!(es.format_decimal(165.894, 2), "165,89");
+        assert_eq!(en.format_decimal(165.894, 1), "165.9");
+        assert_eq!(en.format_decimal(1234.5, 1), "1,234.5");
+        assert_eq!(es.format_decimal(7.0, 0), "7");
+        assert_eq!(
+            es.plural_with("selection.count", 1_039, &[]),
+            "1.039 seleccionados"
+        );
     }
 
     #[test]

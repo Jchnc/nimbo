@@ -11,4 +11,5 @@ pub use about::{About, StorageQuota, User};
 pub use change::{Change, ChangeType, ChangesPage};
 pub use drive::{DriveList, SharedDrive};
 pub use file::{DriveFile, FILE_FIELDS, FilePage, Owner, ShortcutDetails};
+pub(crate) use permission::PermissionPage;
 pub use permission::{NewPermission, Permission, PermissionTarget, Role};

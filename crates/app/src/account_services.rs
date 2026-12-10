@@ -19,6 +19,7 @@ use nimbo_drive_api::{
     ClientConfig, DriveClient, DriveError, TokenError, TokenFuture, TokenProvider,
 };
 use nimbo_transfer::{ManagerConfig, TransferManager};
+use nimbo_vault::AccountKey;
 use tokio::sync::{broadcast, mpsc};
 
 /// What [`AccountServices::open`] needs; everything is owned so the call can
@@ -28,6 +29,9 @@ pub struct OpenParams {
     pub account: AccountId,
     /// `<data_dir>/accounts/<id>/cache.db`.
     pub cache_path: PathBuf,
+    /// Key of an account protected by App Lock, which opens its encrypted
+    /// cache; `None` for a plain one.
+    pub key: Option<AccountKey>,
     pub config: Config,
     /// `User-Agent` of every request, `<app>/<version>`.
     pub user_agent: String,
@@ -99,13 +103,14 @@ impl AccountServices {
         let OpenParams {
             account,
             cache_path,
+            key,
             config,
             user_agent,
             source,
         } = params;
         let db = {
             let path = cache_path;
-            tokio::task::spawn_blocking(move || CacheDb::open(&path))
+            tokio::task::spawn_blocking(move || CacheDb::open_with_key(&path, key.as_ref()))
                 .await
                 .map_err(nimbo_cache::CacheError::from)??
         };

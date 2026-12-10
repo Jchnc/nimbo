@@ -31,6 +31,12 @@ pub fn empty_state(view: &View, narrowed: bool, env: &Env) -> AnyElement {
     } else {
         "empty.folder_text"
     };
+    message(title_key, text_key, env)
+}
+
+/// An icon over a title and a sentence, centered in the list.
+pub fn message(title_key: &str, text_key: &str, env: &Env) -> AnyElement {
+    let colors = env.colors();
     div()
         .flex()
         .flex_col()

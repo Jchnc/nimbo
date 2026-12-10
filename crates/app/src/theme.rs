@@ -7,8 +7,9 @@ use gpui_kit::component::{Theme as ComponentTheme, ThemeMode};
 use gpui_kit::{App, AppContext as _, BoxShadow, Global, Hsla, point, px};
 use nimbo_config::{
     AppMeta, Catalog, Config, FileTypeColors, I18n, Keymap, Palette, Rgba, ShadowLayer, ThemeKind,
+    ViewMode,
 };
-use nimbo_core::FileKind;
+use nimbo_core::FileType;
 use nimbo_platform::{AppDirs, Os};
 
 use crate::ui::metrics;
@@ -46,20 +47,24 @@ pub struct Colors {
     pub accent_text: Hsla,
     pub on_accent: Hsla,
     pub accent_soft: Hsla,
+    pub accent_border: Hsla,
+    pub inv: Hsla,
+    pub on_inv: Hsla,
+    pub inv_hover: Hsla,
     pub close_hover_bg: Hsla,
     pub close_hover_fg: Hsla,
-    pub tags: TagPalette,
+    pub file_types: FileTypePalette,
     pub shadow: Vec<BoxShadow>,
 }
 
-/// Background and text color of a file-type tag.
+/// Background and glyph color of a file-type icon.
 #[derive(Debug, Clone, Copy)]
-pub struct TagColors {
+pub struct FileTypeTint {
     pub bg: Hsla,
     pub fg: Hsla,
 }
 
-impl TagColors {
+impl FileTypeTint {
     fn new(colors: FileTypeColors) -> Self {
         Self {
             bg: hsla(colors.bg),
@@ -68,42 +73,64 @@ impl TagColors {
     }
 }
 
-/// Tag colors per file family; other files use the neutral pair.
+/// Icon tints per file type. Folders use the accent instead, and plain text
+/// and unrecognized files the neutral pair.
 #[derive(Debug, Clone)]
-pub struct TagPalette {
-    archive: TagColors,
-    video: TagColors,
-    audio: TagColors,
-    image: TagColors,
-    doc: TagColors,
-    other: TagColors,
+pub struct FileTypePalette {
+    archive: FileTypeTint,
+    video: FileTypeTint,
+    audio: FileTypeTint,
+    image: FileTypeTint,
+    document: FileTypeTint,
+    pdf: FileTypeTint,
+    sheet: FileTypeTint,
+    slides: FileTypeTint,
+    code: FileTypeTint,
+    exec: FileTypeTint,
+    font: FileTypeTint,
+    design: FileTypeTint,
+    neutral: FileTypeTint,
 }
 
-impl TagPalette {
+impl FileTypePalette {
     fn from_palette(palette: &Palette) -> Self {
         let types = &palette.file_types;
         Self {
-            archive: TagColors::new(types.archive),
-            video: TagColors::new(types.video),
-            audio: TagColors::new(types.audio),
-            image: TagColors::new(types.image),
-            doc: TagColors::new(types.doc),
-            other: TagColors {
+            archive: FileTypeTint::new(types.archive),
+            video: FileTypeTint::new(types.video),
+            audio: FileTypeTint::new(types.audio),
+            image: FileTypeTint::new(types.image),
+            document: FileTypeTint::new(types.doc),
+            pdf: FileTypeTint::new(types.pdf),
+            sheet: FileTypeTint::new(types.sheet),
+            slides: FileTypeTint::new(types.slides),
+            code: FileTypeTint::new(types.code),
+            exec: FileTypeTint::new(types.exec),
+            font: FileTypeTint::new(types.font),
+            design: FileTypeTint::new(types.design),
+            neutral: FileTypeTint {
                 bg: hsla(palette.colors.muted),
                 fg: hsla(palette.colors.text2),
             },
         }
     }
 
-    /// The colors of the tag of a file of `kind`.
-    pub fn of(&self, kind: FileKind) -> TagColors {
-        match kind {
-            FileKind::Archive => self.archive,
-            FileKind::Video => self.video,
-            FileKind::Audio => self.audio,
-            FileKind::Image => self.image,
-            FileKind::Doc => self.doc,
-            FileKind::Folder | FileKind::Other => self.other,
+    /// The tint of the icon of a `file_type` file.
+    pub fn of(&self, file_type: FileType) -> FileTypeTint {
+        match file_type {
+            FileType::Archive => self.archive,
+            FileType::Video => self.video,
+            FileType::Audio => self.audio,
+            FileType::Image => self.image,
+            FileType::Document => self.document,
+            FileType::Pdf => self.pdf,
+            FileType::Spreadsheet => self.sheet,
+            FileType::Presentation => self.slides,
+            FileType::Code => self.code,
+            FileType::Executable => self.exec,
+            FileType::Font => self.font,
+            FileType::Design | FileType::Model3d => self.design,
+            FileType::Folder | FileType::Text | FileType::Generic => self.neutral,
         }
     }
 }
@@ -129,9 +156,13 @@ impl Colors {
             accent_text: hsla(palette.accent_text),
             on_accent: hsla(palette.on_accent),
             accent_soft: hsla(palette.accent_soft),
+            accent_border: hsla(palette.accent_border),
+            inv: hsla(c.inv),
+            on_inv: hsla(c.on_inv),
+            inv_hover: hsla(c.inv_hover),
             close_hover_bg: hsla(palette.window.close_hover_bg),
             close_hover_fg: hsla(palette.window.close_hover_fg),
-            tags: TagPalette::from_palette(palette),
+            file_types: FileTypePalette::from_palette(palette),
             shadow: palette.shadow.iter().map(box_shadow).collect(),
         }
     }
@@ -174,6 +205,8 @@ impl Env {
         i18n: I18n,
         keymap: Keymap,
     ) -> anyhow::Result<Self> {
+        #[cfg(debug_assertions)]
+        let config = crate::dev_fixture::themed(config);
         let palette = catalog.palette(&config.appearance.theme, &config.appearance.accent)?;
         Ok(Self {
             colors: Colors::from_palette(&palette),
@@ -252,6 +285,19 @@ pub fn apply_appearance(theme_id: &str, accent_id: &str, cx: &mut App) {
     .detach();
 }
 
+/// Remembers `mode` as the way the file list is drawn: updates the settings
+/// in memory and saves them off the UI thread.
+pub fn save_view_mode(mode: ViewMode, cx: &mut App) {
+    cx.global_mut::<Env>().config.layout.view_mode = mode;
+    let path = cx.env().user_config_path();
+    cx.background_spawn(async move {
+        if let Err(error) = nimbo_config::save_view_mode(&path, mode) {
+            tracing::error!(%error, "could not save the view mode");
+        }
+    })
+    .detach();
+}
+
 /// Makes the component library (used for the text input) follow the palette.
 pub fn sync_component_theme(cx: &mut App) {
     let env = cx.env();
@@ -282,5 +328,8 @@ pub fn sync_component_theme(cx: &mut App) {
         theme.colors.primary_foreground = hsla(on_accent);
         theme.colors.danger = hsla(c.danger);
         theme.colors.success = hsla(c.success);
+        theme.colors.scrollbar = gpui_kit::transparent_black();
+        theme.colors.scrollbar_thumb = hsla(c.scrollbar_thumb);
+        theme.colors.scrollbar_thumb_hover = hsla(c.scrollbar_thumb_hover);
     });
 }

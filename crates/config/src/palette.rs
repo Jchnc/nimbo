@@ -128,6 +128,31 @@ mod tests {
         );
     }
 
+    /// The storage bar draws these on the `hover` track; graphics need 3:1.
+    #[test]
+    fn storage_bar_colors_stand_out_from_their_track() {
+        let catalog = Catalog::embedded().unwrap();
+        let mut failures = Vec::new();
+        for theme in catalog.themes().iter() {
+            let palette = catalog.palette(&theme.id, "celeste").unwrap();
+            let types = &palette.file_types;
+            for (name, color) in [
+                ("video", types.video.fg),
+                ("image", types.image.fg),
+                ("audio", types.audio.fg),
+                ("doc", types.doc.fg),
+                ("archive", types.archive.fg),
+                ("other (text2)", palette.colors.text2),
+            ] {
+                let ratio = color.contrast_ratio(palette.colors.hover);
+                if ratio < 3.0 {
+                    failures.push(format!("{name} on hover [{}]: {ratio:.2}", theme.id));
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
     #[test]
     fn derived_colors_use_theme_kind_rules() {
         let catalog = Catalog::embedded().unwrap();

@@ -4,11 +4,14 @@
 
 [global]
 focus_search = ["secondary-k"]
+edit_path = ["secondary-l"]
+open_palette = ["secondary-p"]
 new_folder = ["secondary-shift-n"]
 toggle_details = ["secondary-i"]
 go_back = ["alt-left"]
 go_forward = ["alt-right"]
 refresh = ["f5"]
+lock_now = ["secondary-shift-l"]   # lock the account on screen, or open its security settings
 dismiss = ["escape"]            # clear selection, close menus, cancel drag
 
 [list]
@@ -18,3 +21,20 @@ go_up = ["backspace"]
 rename = ["f2"]
 trash = ["delete"]
 delete_permanently = ["shift-delete"]   # trash view only; the app confirms first
+
+# Moving through the list: Up/Down in every view mode, Left/Right in the grid.
+# Shift extends the selection from its anchor.
+cursor_up = ["up"]
+cursor_down = ["down"]
+cursor_left = ["left"]
+cursor_right = ["right"]
+cursor_home = ["home"]
+cursor_end = ["end"]
+cursor_page_up = ["pageup"]
+cursor_page_down = ["pagedown"]
+extend_up = ["shift-up"]
+extend_down = ["shift-down"]
+extend_left = ["shift-left"]
+extend_right = ["shift-right"]
+extend_home = ["shift-home"]
+extend_end = ["shift-end"]

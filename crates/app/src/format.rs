@@ -7,8 +7,6 @@ use nimbo_core::{DayRelation, FileEntry, FileKind, SizeUnit, day_relation, forma
 
 use crate::state::Storage;
 
-const BINARY_BASE: f64 = 1024.0;
-const USAGE_DECIMALS: usize = 2;
 const MONTH_KEYS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
@@ -45,10 +43,12 @@ fn unit_key(unit: SizeUnit) -> &'static str {
     }
 }
 
-/// A byte count with its unit, such as "2.4 GB" or "12 KB".
+/// A byte count with its unit and the language's decimal mark, such as
+/// "2,4 GB" (Spanish), "2.4 GB" (English) or "12 KB".
 pub fn bytes_label(i18n: &I18n, bytes: u64) -> String {
     let size = format_size(bytes);
-    format!("{} {}", size.value_string(), i18n.t(unit_key(size.unit)))
+    let number = i18n.format_decimal(size.value, size.fraction_digits);
+    format!("{number} {}", i18n.t(unit_key(size.unit)))
 }
 
 /// The size column: the size of a file, a dash for folders and for files
@@ -116,43 +116,61 @@ pub fn type_label(i18n: &I18n, entry: &FileEntry) -> String {
     )
 }
 
-/// The storage summary of the sidebar. With a limit it reads "1.24 / 2 TB",
-/// the usage expressed in the unit of the limit with insignificant zeros
-/// dropped; without one (unlimited plans) only the usage is shown.
+/// The storage summary of the sidebar: "165,9 GB de 2 TB usados". Without a
+/// limit (unlimited plans) only the usage is shown.
 pub fn storage_usage(i18n: &I18n, storage: Storage) -> String {
-    let Some(limit) = storage.total else {
-        let used = format_size(storage.used);
-        let text = format!(
-            "{} {}",
-            trim_decimals(used.value),
-            i18n.t(unit_key(used.unit))
-        );
-        return i18n.t_with("sidebar.storage_used", &[("used", &text)]);
-    };
-    let total = format_size(limit);
-    let exponent = match total.unit {
-        SizeUnit::Kb => 1,
-        SizeUnit::Mb => 2,
-        SizeUnit::Gb => 3,
-        SizeUnit::Tb => 4,
-    };
-    let used = storage.used as f64 / BINARY_BASE.powi(exponent);
-    let total_text = format!(
-        "{} {}",
-        trim_decimals(total.value),
-        i18n.t(unit_key(total.unit))
-    );
-    i18n.t_with(
-        "sidebar.storage_usage",
-        &[("used", &trim_decimals(used)), ("total", &total_text)],
-    )
+    let used = storage_size(i18n, storage.used);
+    match storage.total {
+        Some(limit) => i18n.t_with(
+            "sidebar.storage_usage",
+            &[("used", &used), ("total", &storage_size(i18n, limit))],
+        ),
+        None => i18n.t_with("sidebar.storage_used", &[("used", &used)]),
+    }
 }
 
-fn trim_decimals(value: f64) -> String {
-    format!("{value:.USAGE_DECIMALS$}")
-        .trim_end_matches('0')
-        .trim_end_matches('.')
-        .to_owned()
+/// The share of the quota in use, "8 % usado", or `None` without a limit. A
+/// sliver of usage reads "<1 % usado" rather than "0 %".
+pub fn storage_percent(i18n: &I18n, storage: Storage) -> Option<String> {
+    let total = storage.total.filter(|total| *total > 0)?;
+    let percent = storage.used as f64 * 100.0 / total as f64;
+    let value = if storage.used > 0 && percent < 1.0 {
+        "<1".to_owned()
+    } else {
+        i18n.format_decimal(percent.round(), 0)
+    };
+    Some(i18n.t_with("storage.percent_used", &[("value", &value)]))
+}
+
+/// A size for the storage summary, with as many decimals as read naturally:
+/// two below 10 GB or TB ("1,25 TB"), one above ("165,9 GB"), none for
+/// megabytes and smaller. Trailing zeros are dropped ("2 TB").
+pub fn storage_size(i18n: &I18n, bytes: u64) -> String {
+    let size = format_size(bytes);
+    let digits = match size.unit {
+        SizeUnit::Kb | SizeUnit::Mb => 0,
+        SizeUnit::Gb | SizeUnit::Tb if size.value < 10.0 => 2,
+        SizeUnit::Gb | SizeUnit::Tb => 1,
+    };
+    let number = trim_zeros(i18n, i18n.format_decimal(size.value, digits));
+    format!("{number} {}", i18n.t(unit_key(size.unit)))
+}
+
+/// Drops the insignificant zeros after the decimal mark: "2,50" -> "2,5",
+/// "2,00" -> "2".
+fn trim_zeros(i18n: &I18n, number: String) -> String {
+    let mark = i18n.decimal_separator();
+    match number.split_once(mark) {
+        Some((whole, fraction)) => {
+            let fraction = fraction.trim_end_matches('0');
+            if fraction.is_empty() {
+                whole.to_owned()
+            } else {
+                format!("{whole}{mark}{fraction}")
+            }
+        }
+        None => number,
+    }
 }
 
 #[cfg(test)]
@@ -181,13 +199,48 @@ mod tests {
         text.parse::<Zoned>().unwrap().timestamp()
     }
 
+    const GIB: u64 = 1 << 30;
+
     #[test]
-    fn expresses_usage_in_the_unit_of_the_total() {
+    fn usage_reads_naturally_in_both_languages() {
         let storage = Storage {
-            used: TIB * 124 / 100,
+            used: GIB * 16589 / 100,
             total: Some(TIB * 2),
         };
-        assert_eq!(storage_usage(&es(), storage), "1.24 / 2 TB");
+        assert_eq!(storage_usage(&es(), storage), "165,9 GB de 2 TB usados");
+        assert_eq!(storage_usage(&en(), storage), "165.9 GB of 2 TB used");
+    }
+
+    #[test]
+    fn percent_of_the_quota_rounds_and_keeps_slivers_visible() {
+        let quota = |used| Storage {
+            used,
+            total: Some(TIB * 2),
+        };
+        assert_eq!(
+            storage_percent(&es(), quota(GIB * 16589 / 100)).as_deref(),
+            Some("8 % usado")
+        );
+        assert_eq!(
+            storage_percent(&en(), quota(MB)).as_deref(),
+            Some("<1% used")
+        );
+        let unlimited = Storage {
+            used: GIB,
+            total: None,
+        };
+        assert_eq!(storage_percent(&es(), unlimited), None);
+    }
+
+    #[test]
+    fn usage_precision_depends_on_the_magnitude() {
+        let es = es();
+        assert_eq!(storage_size(&es, TIB * 124 / 100), "1,24 TB");
+        assert_eq!(storage_size(&es, TIB * 15 / 10), "1,5 TB");
+        assert_eq!(storage_size(&es, GIB * 5), "5 GB");
+        assert_eq!(storage_size(&es, 512 * MB), "512 MB");
+        assert_eq!(storage_size(&es, 0), "0 KB");
+        assert_eq!(storage_size(&en(), TIB * 15 / 100), "153.6 GB");
     }
 
     #[test]
@@ -196,17 +249,19 @@ mod tests {
             used: TIB * 3 / 2,
             total: None,
         };
-        assert_eq!(storage_usage(&es(), storage), "1.5 TB usados");
+        assert_eq!(storage_usage(&es(), storage), "1,5 TB usados");
         assert_eq!(storage_usage(&en(), storage), "1.5 TB used");
     }
 
     #[test]
-    fn sizes_have_units() {
+    fn sizes_have_units_and_the_language_decimal_mark() {
         assert_eq!(bytes_label(&es(), 12 * 1024), "12 KB");
-        assert_eq!(bytes_label(&es(), MB * 3 / 2), "1.5 MB");
-        assert_eq!(bytes_label(&es(), 4200 * MB), "4.1 GB");
+        assert_eq!(bytes_label(&es(), MB * 3 / 2), "1,5 MB");
+        assert_eq!(bytes_label(&es(), 4200 * MB), "4,1 GB");
+        assert_eq!(bytes_label(&en(), 4200 * MB), "4.1 GB");
+        assert_eq!(bytes_label(&es(), 2457 * MB), "2,4 GB");
+        assert_eq!(bytes_label(&en(), 2457 * MB), "2.4 GB");
     }
-
     #[test]
     fn size_column_dashes_folders_and_sizeless_files() {
         let mut folder = FileEntry::new("1", "Dir", FOLDER_MIME);
@@ -216,7 +271,7 @@ mod tests {
         assert_eq!(size_column(&es(), &doc), "—");
         let mut file = FileEntry::new("3", "a.zip", "application/zip");
         file.size = Some(2 * MB);
-        assert_eq!(size_column(&es(), &file), "2.0 MB");
+        assert_eq!(size_column(&es(), &file), "2,0 MB");
     }
 
     #[test]

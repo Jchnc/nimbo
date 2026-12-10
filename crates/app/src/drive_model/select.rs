@@ -1,10 +1,13 @@
 //! Selecting and opening entries, and the facts the details panel shows
 //! about the selected one.
 
+use std::collections::HashSet;
+
 use gpui_kit::{AppContext as _, Context};
 use nimbo_core::{FileEntry, FileId, View};
 
 use super::{DriveModel, Location};
+use crate::list_nav::{self, Step};
 use crate::navigation::open_target;
 use crate::selection::ClickMode;
 use crate::services::Services;
@@ -23,6 +26,37 @@ impl DriveModel {
     /// Applies a click on the row at `index`.
     pub fn click(&mut self, index: usize, mode: ClickMode, cx: &mut Context<Self>) {
         self.selection.click(&self.snapshot.entries, index, mode);
+        self.selection_changed(cx);
+    }
+
+    /// Moves the cursor by `step` (arrow keys); `extend` (Shift) grows the
+    /// selection instead of replacing it. Returns the index to scroll into
+    /// view.
+    pub fn move_cursor(
+        &mut self,
+        step: Step,
+        extend: bool,
+        columns: usize,
+        page: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<usize> {
+        let entries = &self.snapshot.entries;
+        let current = self.selection.cursor_index(entries);
+        let index = list_nav::target(step, current, entries.len(), columns, page)?;
+        self.selection.move_to(entries, index, extend);
+        self.selection_changed(cx);
+        Some(index)
+    }
+
+    /// Applies the live result of a marquee: `base` plus the entries at `hits`.
+    pub fn marquee_select(
+        &mut self,
+        base: &HashSet<FileId>,
+        hits: &[usize],
+        cx: &mut Context<Self>,
+    ) {
+        self.selection
+            .set_marquee(&self.snapshot.entries, base, hits);
         self.selection_changed(cx);
     }
 
@@ -81,7 +115,7 @@ impl DriveModel {
         self.open(&entry, cx);
     }
 
-    fn open(&mut self, entry: &FileEntry, cx: &mut Context<Self>) {
+    pub(super) fn open(&mut self, entry: &FileEntry, cx: &mut Context<Self>) {
         if entry.is_folder() {
             self.navigate(View::Folder(open_target(entry)), cx);
         } else if let Some(url) = entry.web_view_link.clone() {
@@ -99,6 +133,7 @@ impl DriveModel {
     pub(super) fn refresh_info(&mut self, cx: &mut Context<Self>) {
         if self.selection.len() != 1 {
             self.info = None;
+            self.details_loader.end(cx);
             return;
         }
         let selected = self.selected();
@@ -107,16 +142,20 @@ impl DriveModel {
         };
         let entry = (*entry).clone();
         if self.info.as_ref().is_some_and(|info| info.id == entry.id) {
+            self.details_loader.end(cx);
             return;
         }
         self.info = None;
         if self.is_remote_view() {
             self.info = Some(self.remote_info(&entry));
+            self.details_loader.end(cx);
             return;
         }
         let Some(account) = self.account.clone() else {
+            self.details_loader.end(cx);
             return;
         };
+        self.details_loader.begin(cx);
         let id = entry.id.clone();
         let folder = entry.is_folder().then(|| open_target(&entry));
         let loaded = cx.global::<Services>().spawn(async move {
@@ -154,6 +193,7 @@ impl DriveModel {
                     }
                     Err(error) => tracing::warn!(%error, "could not read the entry details"),
                 }
+                this.details_loader.end(cx);
             })
             .ok();
         })

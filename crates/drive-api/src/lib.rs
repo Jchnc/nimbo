@@ -12,6 +12,7 @@ mod error;
 mod query;
 mod request;
 mod retry;
+mod search;
 
 pub mod api;
 pub mod model;
@@ -22,5 +23,7 @@ pub use auth::{TokenError, TokenFuture, TokenProvider};
 pub use client::{ClientConfig, DriveClient};
 pub use endpoints::Endpoints;
 pub use error::DriveError;
+pub use model::{NewPermission, Role};
 pub use query::{Query, escape_literal};
 pub use retry::{Jitter, RandomJitter, RetryPolicy, Sleeper, TokioSleeper};
+pub use search::SearchSpec;

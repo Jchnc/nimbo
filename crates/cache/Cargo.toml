@@ -14,13 +14,15 @@ nimbo-core.workspace = true
 nimbo-config.workspace = true
 nimbo-drive-api.workspace = true
 nimbo-transfer.workspace = true
+nimbo-vault.workspace = true
 futures.workspace = true
 jiff.workspace = true
-rusqlite = { version = "0.43", features = ["bundled", "functions"] }
+rusqlite = { version = "0.43", features = ["bundled-sqlcipher-vendored-openssl", "functions"] }
 rusqlite_migration = "2.9"
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

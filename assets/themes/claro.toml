@@ -17,6 +17,8 @@ on_inv = "#eef0f3"
 inv_hover = "#363a42"
 overlay = "rgba(236,238,241,0.94)"
 backdrop = "rgba(0,0,0,0.4)"          # dimming behind dialogs
+scrollbar_thumb = "rgba(82,89,101,0.28)"
+scrollbar_thumb_hover = "rgba(82,89,101,0.5)"
 success = "#1b7a50"
 danger = "#b8372f"
 
@@ -39,6 +41,34 @@ fg = "#1f6874"
 [file_types.doc]
 bg = "#e4ecfa"
 fg = "#2f54a3"
+
+[file_types.pdf]
+bg = "#f8e4e3"
+fg = "#97302c"
+
+[file_types.sheet]
+bg = "#e3f8ec"
+fg = "#237846"
+
+[file_types.slides]
+bg = "#f8ece3"
+fg = "#97572c"
+
+[file_types.code]
+bg = "#f1f8e3"
+fg = "#567422"
+
+[file_types.exec]
+bg = "#ebeef1"
+fg = "#536171"
+
+[file_types.font]
+bg = "#f1eeeb"
+fg = "#716153"
+
+[file_types.design]
+bg = "#f6e3f8"
+fg = "#892c97"
 
 [window]
 close_hover_bg = "#c42b1c"

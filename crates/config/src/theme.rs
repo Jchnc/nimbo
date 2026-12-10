@@ -33,11 +33,14 @@ pub struct ThemeColors {
     pub overlay: Rgba,
     /// Dims the window behind a dialog.
     pub backdrop: Rgba,
+    /// Scrollbar thumb at rest and under the pointer.
+    pub scrollbar_thumb: Rgba,
+    pub scrollbar_thumb_hover: Rgba,
     pub success: Rgba,
     pub danger: Rgba,
 }
 
-/// Background and foreground of a file-type badge.
+/// Background and foreground of a file-type icon.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FileTypeColors {
@@ -45,7 +48,8 @@ pub struct FileTypeColors {
     pub fg: Rgba,
 }
 
-/// Badge colors for each file family. Other files use `muted` / `text2`.
+/// Icon colors for each file family. Folders take the accent; plain text and
+/// unrecognized files use `muted` / `text2`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FileTypePalette {
@@ -54,17 +58,35 @@ pub struct FileTypePalette {
     pub audio: FileTypeColors,
     pub image: FileTypeColors,
     pub doc: FileTypeColors,
+    pub pdf: FileTypeColors,
+    /// Spreadsheets.
+    pub sheet: FileTypeColors,
+    /// Presentations.
+    pub slides: FileTypeColors,
+    pub code: FileTypeColors,
+    /// Executables and installers.
+    pub exec: FileTypeColors,
+    pub font: FileTypeColors,
+    /// Design files and 3D models.
+    pub design: FileTypeColors,
 }
 
 impl FileTypePalette {
     /// Returns every `(family, colors)` pair, in a stable order.
-    pub fn entries(&self) -> [(&'static str, FileTypeColors); 5] {
+    pub fn entries(&self) -> [(&'static str, FileTypeColors); 12] {
         [
             ("archive", self.archive),
             ("video", self.video),
             ("audio", self.audio),
             ("image", self.image),
             ("doc", self.doc),
+            ("pdf", self.pdf),
+            ("sheet", self.sheet),
+            ("slides", self.slides),
+            ("code", self.code),
+            ("exec", self.exec),
+            ("font", self.font),
+            ("design", self.design),
         ]
     }
 }

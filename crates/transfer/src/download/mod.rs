@@ -4,6 +4,8 @@
 mod export;
 mod ranged;
 
+pub(crate) use export::{is_native, target_for};
+
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -58,7 +60,7 @@ pub(crate) async fn discard_partial(record: &TransferRecord) {
     if let Err(error) = tokio::fs::remove_file(&part).await
         && error.kind() != ErrorKind::NotFound
     {
-        warn!(path = %part.display(), %error, "could not delete a partial download");
+        warn!(id = %record.id, %error, "could not delete a partial download");
     }
 }
 
@@ -81,7 +83,7 @@ pub(crate) fn local_name(
 }
 
 /// `name` for `attempt == 0`, otherwise `stem (attempt).ext`.
-pub(crate) fn numbered_name(name: &str, attempt: u32) -> String {
+pub fn numbered_name(name: &str, attempt: u32) -> String {
     if attempt == 0 {
         return name.to_owned();
     }

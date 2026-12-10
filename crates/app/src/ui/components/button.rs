@@ -1,7 +1,7 @@
 use gpui_kit::prelude::*;
 use gpui_kit::{App, ClickEvent, ElementId, FontWeight, SharedString, Window, div};
 
-use super::{ClickHandler, Icon};
+use super::{ClickHandler, Icon, ring};
 use crate::assets::IconName;
 use crate::theme::EnvExt;
 use crate::ui::metrics;
@@ -10,6 +10,8 @@ use crate::ui::metrics;
 enum Variant {
     Primary,
     Outline,
+    /// The filled call to action of a destructive confirmation.
+    Danger,
 }
 
 /// A text button: the accent-filled call to action or a bordered secondary one.
@@ -20,6 +22,7 @@ pub struct Button {
     icon: Option<(IconName, f32)>,
     variant: Variant,
     grow: bool,
+    disabled: bool,
     on_click: Option<ClickHandler>,
 }
 
@@ -31,6 +34,7 @@ impl Button {
             icon: None,
             variant,
             grow: false,
+            disabled: false,
             on_click: None,
         }
     }
@@ -45,8 +49,19 @@ impl Button {
         Self::new(id, label, Variant::Outline)
     }
 
+    /// The accent-red button that confirms an irreversible action.
+    pub fn danger(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+        Self::new(id, label, Variant::Danger)
+    }
+
     pub fn icon(mut self, icon: IconName, stroke: f32) -> Self {
         self.icon = Some((icon, stroke));
+        self
+    }
+
+    /// Dims the button and ignores clicks.
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self
     }
 
@@ -68,8 +83,18 @@ impl Button {
 impl RenderOnce for Button {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let colors = cx.env().colors();
-        let primary = self.variant == Variant::Primary;
-        let (height, radius, gap) = if primary {
+        let filled = self.variant != Variant::Outline;
+        let fill = if self.variant == Variant::Danger {
+            colors.danger
+        } else {
+            colors.accent
+        };
+        let label_color = if self.variant == Variant::Danger {
+            colors.panel
+        } else {
+            colors.on_accent
+        };
+        let (height, radius, gap) = if filled {
             (
                 metrics::UPLOAD_BUTTON_HEIGHT,
                 metrics::RADIUS_BUTTON,
@@ -90,7 +115,7 @@ impl RenderOnce for Button {
             .justify_center()
             .gap(gap)
             .h(height)
-            .px(if primary {
+            .px(if filled {
                 metrics::BUTTON_PADDING_X
             } else {
                 metrics::OUTLINE_BUTTON_PADDING_X
@@ -98,13 +123,16 @@ impl RenderOnce for Button {
             .rounded(radius)
             .text_size(metrics::FONT_SIZE_BASE)
             .font_weight(FontWeight::MEDIUM)
-            .cursor_pointer()
             .occlude()
-            .when(self.grow, |button| button.flex_1())
-            .when(primary, |button| {
-                button.bg(colors.accent).text_color(colors.on_accent)
+            .tab_index(0)
+            .focus_visible(|style| style.shadow(ring(metrics::FOCUS_RING_WIDTH, colors.accent)))
+            .when(self.disabled, |button| {
+                button.opacity(metrics::DISABLED_OPACITY)
             })
-            .when(!primary, |button| {
+            .when(!self.disabled, |button| button.cursor_pointer())
+            .when(self.grow, |button| button.flex_1())
+            .when(filled, |button| button.bg(fill).text_color(label_color))
+            .when(!filled, |button| {
                 button
                     .border_1()
                     .border_color(colors.border)
@@ -120,7 +148,7 @@ impl RenderOnce for Button {
                 )
             })
             .child(self.label)
-            .when_some(handler, |button, handler| {
+            .when_some(handler.filter(|_| !self.disabled), |button, handler| {
                 button.on_click(move |event, window, cx| handler(event, window, cx))
             })
     }

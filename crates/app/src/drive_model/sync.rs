@@ -49,17 +49,19 @@ impl DriveModel {
     }
 
     /// Re-reads the quota the engine last published.
-    fn refresh_quota_from_engine(&mut self) {
+    fn refresh_quota_from_engine(&mut self, cx: &mut Context<Self>) {
         if let Some(quota) = self.account.as_ref().and_then(|account| account.quota()) {
             self.quota = Some(storage_from(&quota));
+            self.quota_loader.end(cx);
         }
     }
 
     fn sync_event(&mut self, event: Option<SyncEvent>, cx: &mut Context<Self>) {
         let Some(event) = event else {
             // A quota update may have been among the missed events.
-            self.refresh_quota_from_engine();
+            self.refresh_quota_from_engine(cx);
             self.reload(cx);
+            self.refresh_breakdown(cx);
             return;
         };
         match event {
@@ -76,19 +78,27 @@ impl DriveModel {
                 if due && !self.is_remote_view() {
                     self.last_progress_reload = Some(Instant::now());
                     self.reload(cx);
+                    self.refresh_breakdown(cx);
                 }
             }
             SyncEvent::InitialSyncDone => {
                 self.initial_sync_done = true;
                 self.reload(cx);
+                self.refresh_breakdown(cx);
             }
-            SyncEvent::ChangesApplied => self.reload(cx),
+            SyncEvent::ChangesApplied => {
+                self.reload(cx);
+                self.refresh_breakdown(cx);
+            }
             SyncEvent::QuotaUpdated(quota) => {
                 self.quota = Some(storage_from(&quota));
+                self.quota_loader.end(cx);
                 cx.notify();
             }
             SyncEvent::Error(error) => {
                 tracing::warn!(%error, "sync failed");
+                // Without a quota to wait for, the placeholder has no purpose.
+                self.quota_loader.end(cx);
                 // Only worth interrupting the user while there is nothing to show.
                 if self.status == Status::Loading {
                     let failure = LoadError::from(error.as_ref());
@@ -97,5 +107,37 @@ impl DriveModel {
                 }
             }
         }
+    }
+}
+
+#[cfg(debug_assertions)]
+impl DriveModel {
+    /// With artificial latency, a fixture account gets its quota the way a
+    /// real one does: some time after it is shown.
+    pub(super) fn defer_fixture_quota(
+        &mut self,
+        services: &Arc<AccountServices>,
+        cx: &mut Context<Self>,
+    ) {
+        if services.is_synced() || crate::dev_fixture::latency().is_none() {
+            return;
+        }
+        self.quota = None;
+        let (services, session) = (services.clone(), self.session);
+        let read = cx
+            .global::<crate::services::Services>()
+            .spawn(async move { services.quota() });
+        cx.spawn(async move |this, cx| {
+            let Ok(quota) = read.await else { return };
+            this.update(cx, |this, cx| {
+                if session == this.session {
+                    this.quota = quota.as_ref().map(storage_from);
+                    this.quota_loader.end(cx);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 }

@@ -3,14 +3,18 @@
 //! sidebar tree. Computed off the UI thread and applied in one step, so the
 //! panels never disagree with each other.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use nimbo_cache::{CacheDb, ListOptions};
-use nimbo_core::{FileEntry, FileFilter, FileId, SortDirection, SortKey, SortOrder, View};
+use nimbo_core::{
+    FileEntry, FileFilter, FileId, ResolvedFilters, SortDirection, SortKey, SortOrder, View,
+};
 
-use crate::listing::{filter_and_sort, search_and_count};
+use crate::cleanup::CleanupTab;
+use crate::listing::{apply_filters, filter_and_sort, search_and_count};
 use crate::navigation::open_target;
+use crate::sidebar_tree::{Listing, Node};
 
 /// What to load: the view and how it is filtered, searched and ordered.
 #[derive(Debug, Clone)]
@@ -22,22 +26,32 @@ pub struct Request {
     pub search: String,
     /// Whole-drive query submitted with Enter; replaces the view's listing.
     pub everywhere: Option<String>,
+    /// Modified and owner filters; the type filter is `filter`.
+    pub filters: ResolvedFilters,
+    /// What Drive answered to the whole-drive query beyond the cache's own
+    /// matches (a search inside file contents); shown together with them.
+    pub remote_hits: Arc<Vec<FileEntry>>,
     pub recent_limit: u32,
+    /// What the free-up-space view lists, when that is the view.
+    pub cleanup: CleanupRequest,
+    /// Folders expanded in the sidebar, whose subfolders the snapshot carries.
+    pub open_folders: Vec<FileId>,
 }
 
-/// A folder of the sidebar tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SidebarFolder {
-    /// The folder to open (a shortcut's target, not the shortcut itself).
-    pub id: FileId,
-    pub name: String,
-    /// 0 for folders directly under My Drive.
-    pub depth: usize,
+/// The list of the free-up-space view and how long it may be.
+#[derive(Debug, Clone, Copy)]
+pub struct CleanupRequest {
+    pub tab: CleanupTab,
+    pub largest_limit: u32,
+    pub groups_limit: u32,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     pub entries: Arc<Vec<FileEntry>>,
+    /// Where each entry of the free-up-space view lives: the folders above it,
+    /// outermost first, joined; empty for My Drive's root.
+    pub paths: HashMap<FileId, String>,
     /// Entries per filter, for the search of the request (the filter itself
     /// is not applied, so every menu entry shows its own count).
     pub counts: HashMap<FileFilter, usize>,
@@ -47,7 +61,7 @@ pub struct Snapshot {
     pub trail: Vec<FileEntry>,
     /// `None` for listings that do not come from the cache, which leave the
     /// sidebar as it was.
-    pub sidebar: Option<Vec<SidebarFolder>>,
+    pub sidebar: Option<Listing>,
     pub initial_sync_done: bool,
     /// My Drive's root folder, once known.
     pub root_id: Option<FileId>,
@@ -74,10 +88,13 @@ impl Snapshot {
         } else {
             &request.search
         };
-        let (matching, counts) = search_and_count(all, local_search);
+        let (mut matching, _) = search_and_count(all, local_search);
+        apply_filters(&mut matching, &request.filters);
+        let (matching, counts) = search_and_count(matching, "");
         let entries = filter_and_sort(matching, request.filter, request.sort);
         Self {
             entries: Arc::new(entries),
+            paths: HashMap::new(),
             counts,
             current,
             trail,
@@ -97,9 +114,34 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
         search: Some(request.search.clone()),
         recent_limit: request.recent_limit,
     };
+    let mut paths = HashMap::new();
     let (entries, counts) = match &request.everywhere {
+        _ if request.view == View::Cleanup => {
+            let entries = cleanup_entries(db, &request.cleanup)?;
+            for entry in &entries {
+                paths.insert(entry.id.clone(), folder_path(db, &entry.id)?);
+            }
+            let counts = HashMap::from([(FileFilter::All, entries.len())]);
+            (entries, counts)
+        }
         Some(query) => {
-            let all = db.search_all(query, FileFilter::All, request.sort)?;
+            let mut all = db.search_all(query, FileFilter::All, request.sort)?;
+            merge_hits(&mut all, &request.remote_hits);
+            apply_filters(&mut all, &request.filters);
+            let (all, counts) = search_and_count(all, "");
+            (filter_and_sort(all, request.filter, request.sort), counts)
+        }
+        None if !request.filters.is_empty() => {
+            // The counts of the type menu must agree with the narrowed listing,
+            // which SQL cannot do for these filters.
+            let mut all = db.list(
+                &request.view,
+                &ListOptions {
+                    filter: FileFilter::All,
+                    ..options
+                },
+            )?;
+            apply_filters(&mut all, &request.filters);
             let (all, counts) = search_and_count(all, "");
             (filter_and_sort(all, request.filter, request.sort), counts)
         }
@@ -114,25 +156,21 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
         _ => (None, Vec::new()),
     };
 
-    let mut chain: Vec<FileId> = Vec::new();
+    let mut wanted: Vec<FileId> = Vec::new();
     if current.is_some() {
-        chain.extend(trail.iter().map(|folder| folder.id.clone()));
-        chain.extend(current.iter().map(|folder| folder.id.clone()));
+        wanted.extend(trail.iter().map(|folder| folder.id.clone()));
+        wanted.extend(current.iter().map(|folder| folder.id.clone()));
     }
-    let folders_by_name = ListOptions {
-        filter: FileFilter::Folders,
-        sort: SortOrder::new(SortKey::Name, SortDirection::Ascending),
-        ..ListOptions::default()
-    };
-    let mut children = HashMap::new();
-    for id in &chain {
-        let folders = db.list(&View::Folder(id.clone()), &folders_by_name)?;
-        children.insert(id.clone(), folders);
+    for id in &request.open_folders {
+        if !wanted.contains(id) {
+            wanted.push(id.clone());
+        }
     }
-    let sidebar = build_sidebar(db.root_folders()?, &chain, &children);
+    let sidebar = sidebar_listing(db, &wanted)?;
 
     Ok(Snapshot {
         entries: Arc::new(entries),
+        paths,
         counts,
         current,
         trail,
@@ -142,37 +180,60 @@ pub fn load_cached(db: &CacheDb, request: &Request) -> nimbo_cache::Result<Snaps
     })
 }
 
-/// Flattens the sidebar tree: the root folders, each followed by its
-/// subfolders when it lies on `chain` (the path to the open folder).
-pub fn build_sidebar(
-    roots: Vec<FileEntry>,
-    chain: &[FileId],
-    children: &HashMap<FileId, Vec<FileEntry>>,
-) -> Vec<SidebarFolder> {
-    fn push(
-        out: &mut Vec<SidebarFolder>,
-        folders: &[FileEntry],
-        depth: usize,
-        chain: &[FileId],
-        children: &HashMap<FileId, Vec<FileEntry>>,
-    ) {
-        for folder in folders {
-            let id = open_target(folder);
-            out.push(SidebarFolder {
-                id: id.clone(),
-                name: folder.name.clone(),
-                depth,
-            });
-            if chain.contains(&id)
-                && let Some(subfolders) = children.get(&id)
-            {
-                push(out, subfolders, depth + 1, chain, children);
-            }
-        }
+/// Adds the entries of `hits` that `all` does not have yet.
+fn merge_hits(all: &mut Vec<FileEntry>, hits: &[FileEntry]) {
+    let known: HashSet<FileId> = all.iter().map(|entry| entry.id.clone()).collect();
+    all.extend(hits.iter().filter(|hit| !known.contains(&hit.id)).cloned());
+}
+
+/// The entries of the free-up-space list, in the order it shows them.
+fn cleanup_entries(db: &CacheDb, request: &CleanupRequest) -> nimbo_cache::Result<Vec<FileEntry>> {
+    Ok(match request.tab {
+        CleanupTab::Largest => db.largest_files(request.largest_limit)?,
+        CleanupTab::Duplicates => db
+            .duplicate_groups(request.groups_limit)?
+            .into_iter()
+            .flat_map(|group| group.files)
+            .collect(),
+    })
+}
+
+/// The folders above `id`, outermost first, joined with " / ".
+fn folder_path(db: &CacheDb, id: &FileId) -> nimbo_cache::Result<String> {
+    let folders = db.ancestors(id)?;
+    Ok(folders
+        .iter()
+        .map(|folder| folder.name.as_str())
+        .collect::<Vec<_>>()
+        .join(" / "))
+}
+
+fn node_of(folder: &FileEntry) -> Node {
+    Node {
+        id: open_target(folder),
+        name: folder.name.clone(),
     }
-    let mut out = Vec::new();
-    push(&mut out, &roots, 0, chain, children);
-    out
+}
+
+/// Reads the folders under My Drive and the subfolders of `wanted`, by name.
+fn sidebar_listing(db: &CacheDb, wanted: &[FileId]) -> nimbo_cache::Result<Listing> {
+    let roots = db.root_folders()?.iter().map(node_of).collect();
+    let mut children = HashMap::new();
+    for id in wanted {
+        children.insert(id.clone(), child_folders(db, id)?);
+    }
+    Ok(Listing { roots, children })
+}
+
+/// The subfolders of `id`, by name, as the sidebar lists them.
+pub fn child_folders(db: &CacheDb, id: &FileId) -> nimbo_cache::Result<Vec<Node>> {
+    let options = ListOptions {
+        filter: FileFilter::Folders,
+        sort: SortOrder::new(SortKey::Name, SortDirection::Ascending),
+        ..ListOptions::default()
+    };
+    let folders = db.list(&View::Folder(id.clone()), &options)?;
+    Ok(folders.iter().map(node_of).collect())
 }
 
 #[cfg(test)]
@@ -185,48 +246,79 @@ mod tests {
         FileEntry::new(id, id, FOLDER_MIME)
     }
 
-    fn shown(sidebar: &[SidebarFolder]) -> Vec<(&str, usize)> {
-        sidebar.iter().map(|f| (f.id.as_str(), f.depth)).collect()
-    }
-
-    #[test]
-    fn expands_only_the_path_to_the_open_folder() {
-        let roots = vec![folder("assets"), folder("projects"), folder("backups")];
-        let children = HashMap::from([
-            (
-                FileId::new("projects"),
-                vec![folder("games"), folder("portfolio")],
-            ),
-            (FileId::new("games"), vec![folder("levels")]),
-        ]);
-        let chain = [FileId::new("projects"), FileId::new("games")];
-        let sidebar = build_sidebar(roots, &chain, &children);
-        assert_eq!(
-            shown(&sidebar),
-            [
-                ("assets", 0),
-                ("projects", 0),
-                ("games", 1),
-                ("levels", 2),
-                ("portfolio", 1),
-                ("backups", 0),
-            ]
-        );
-    }
-
-    #[test]
-    fn without_a_path_only_the_roots_show() {
-        let roots = vec![folder("a"), folder("b")];
-        let sidebar = build_sidebar(roots, &[], &HashMap::new());
-        assert_eq!(shown(&sidebar), [("a", 0), ("b", 0)]);
-    }
-
     #[test]
     fn shortcuts_point_at_their_target() {
         let mut link = folder("link");
         link.shortcut_target_id = Some(FileId::new("target"));
-        let sidebar = build_sidebar(vec![link], &[], &HashMap::new());
-        assert_eq!(sidebar[0].id, FileId::new("target"));
+        let node = node_of(&link);
+        assert_eq!(node.id, FileId::new("target"));
+        assert_eq!(node.name, "link");
+    }
+
+    fn cleanup_request(tab: CleanupTab) -> Request {
+        Request {
+            view: View::Cleanup,
+            filter: FileFilter::All,
+            sort: SortOrder::default(),
+            search: String::new(),
+            everywhere: None,
+            filters: ResolvedFilters::default(),
+            remote_hits: Arc::default(),
+            recent_limit: 100,
+            cleanup: CleanupRequest {
+                tab,
+                largest_limit: 10,
+                groups_limit: 10,
+            },
+            open_folders: Vec::new(),
+        }
+    }
+
+    fn stored(id: &str, name: &str, parent: &str, size: u64, md5: &str) -> FileEntry {
+        let mut entry = FileEntry::new(id, name, "application/octet-stream");
+        entry.parent_id = Some(FileId::new(parent));
+        entry.size = Some(size);
+        entry.md5 = Some(md5.to_owned());
+        entry.owned_by_me = true;
+        entry
+    }
+
+    #[test]
+    fn the_cleanup_view_lists_files_with_their_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = CacheDb::open(&dir.path().join("cache.db")).unwrap();
+        db.set_state("root_id", "root").unwrap();
+        let mut docs = FileEntry::new("docs", "Docs", FOLDER_MIME);
+        docs.parent_id = Some(FileId::new("root"));
+        let mut deep = FileEntry::new("deep", "Deep", FOLDER_MIME);
+        deep.parent_id = Some(FileId::new("docs"));
+        db.upsert_files(&[
+            docs,
+            deep,
+            stored("a", "a.bin", "root", 500, "m"),
+            stored("b", "b.bin", "deep", 500, "m"),
+            stored("c", "c.bin", "docs", 900, "n"),
+        ])
+        .unwrap();
+
+        let largest = load_cached(&db, &cleanup_request(CleanupTab::Largest)).unwrap();
+        let names: Vec<_> = largest.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["c.bin", "a.bin", "b.bin"]);
+        assert_eq!(largest.paths[&FileId::new("b")], "Docs / Deep");
+        assert_eq!(largest.paths[&FileId::new("a")], "");
+        assert_eq!(largest.total(), 3);
+
+        let duplicates = load_cached(&db, &cleanup_request(CleanupTab::Duplicates)).unwrap();
+        let names: Vec<_> = duplicates.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["a.bin", "b.bin"]);
+    }
+
+    #[test]
+    fn remote_hits_join_the_cached_ones_once() {
+        let mut all = vec![folder("a"), folder("b")];
+        merge_hits(&mut all, &[folder("b"), folder("c")]);
+        let ids: Vec<_> = all.iter().map(|entry| entry.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b", "c"]);
     }
 
     #[test]
@@ -237,7 +329,15 @@ mod tests {
             sort: SortOrder::default(),
             search: "a".into(),
             everywhere: None,
+            filters: ResolvedFilters::default(),
+            remote_hits: Arc::default(),
             recent_limit: 100,
+            cleanup: CleanupRequest {
+                tab: CleanupTab::Largest,
+                largest_limit: 10,
+                groups_limit: 10,
+            },
+            open_folders: Vec::new(),
         };
         let all = vec![
             folder("alpha"),

@@ -12,6 +12,10 @@ worker_threads = 4          # tokio threads for network, keychain and database w
 sidebar_width = 240
 details_width = 272
 details_open = true
+view_mode = "table"         # table | compact | grid
+
+[ui]
+toast_duration_ms = 4000    # how long a notice about an action stays on screen
 
 [sync]
 poll_interval_s = 30
@@ -44,8 +48,48 @@ spreadsheet = "xlsx"
 presentation = "pptx"
 drawing = "png"
 
+[updates]                   # installed copies only; development builds never update
+enabled = true
+startup_delay_s = 30        # wait this long after launch before the first check
+check_interval_h = 6
+
 # OAuth client credentials. Normally embedded at build time; set them here
 # (or in config.local.toml, which is git-ignored) only for local development.
 # [oauth]
 # client_id = ""
 # client_secret = ""
+
+[logging]
+retention_days = 7          # daily log files kept; older ones are deleted at startup
+
+[state]
+save_debounce_ms = 500      # quiet time before the window and view state is written to state.toml
+
+[loading]
+skeleton_delay_ms = 150     # a load must outlast this before a skeleton replaces the content
+skeleton_min_ms = 400       # once shown, a skeleton stays at least this long (0 = no minimum)
+
+[navigation]
+path_suggestions = 8        # folders proposed while typing in the path bar
+link_fetch_depth = 16       # ancestors fetched from Drive for a link to an item the cache lacks
+palette_results = 40        # entries the command palette lists at most
+palette_debounce_ms = 60    # quiet time after a keystroke before the palette searches
+palette_recent = 8          # recently used palette entries listed first
+
+[drag_out]                  # dragging files out of the window into Explorer or the desktop
+enabled = true
+max_files = 2000            # most files one drag may carry, counting those inside folders
+plan_timeout_s = 30         # how long the drop target waits for the list of files of a drag
+
+[cleanup]                   # the "Free up space" view
+largest_limit = 200         # largest files listed
+duplicate_groups_limit = 200 # duplicate groups listed, biggest reclaimable size first
+
+[lock]                      # App Lock defaults; an account can override most of them in "Security and lock"
+idle_minutes = 5            # lock an account after this long without input in the window (1 to 1440)
+lock_on_os_lock = true      # also lock when the OS locks the session or the computer goes to sleep
+lock_on_minimize = false    # lock when the window is minimized
+strict = false              # locking drops the key and stops syncing; off keeps syncing while locked
+min_password_length = 8     # shortest App Lock password accepted (4 to 128)
+wipe_after_failures = 0     # erase an account's local data after this many failed unlocks in a row; 0 = off, else 3 to 100
+hide_email = false          # leave the email address off the lock screen

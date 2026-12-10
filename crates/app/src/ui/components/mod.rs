@@ -4,21 +4,29 @@ mod avatar;
 mod badge;
 mod button;
 mod checkbox;
+mod chip;
 mod file_icon;
 mod icon;
 mod icon_button;
 mod kbd;
 mod menu;
+mod segmented;
+mod switch;
+mod text_field;
 
 pub use avatar::Avatar;
 pub use badge::{CountBadge, FilterDot};
 pub use button::Button;
 pub use checkbox::Checkbox;
-pub use file_icon::{TagSize, folder_glyph, type_tag};
+pub use chip::Chip;
+pub use file_icon::{FileIcon, FileIconSize, folder_glyph, folder_icon};
 pub use icon::Icon;
 pub use icon_button::IconButton;
 pub use kbd::Kbd;
 pub use menu::{Menu, MenuItem, MenuSeparator, MenuTitle};
+pub use segmented::Segmented;
+pub use switch::Switch;
+pub use text_field::TextField;
 
 use std::rc::Rc;
 

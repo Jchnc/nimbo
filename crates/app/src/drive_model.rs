@@ -10,26 +10,44 @@
 //! so the result of a superseded one is discarded. Nothing in this module
 //! touches the disk or the network on the UI thread.
 
+mod actions;
+mod breakdown;
+mod cleanup;
+mod drag_out;
 mod load;
+mod locate;
+mod restore;
 mod select;
+mod sharing;
+mod sidebar;
 mod sync;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, EventEmitter, Task};
+use nimbo_config::Loading;
 use nimbo_core::{
-    AccountId, FileEntry, FileFilter, FileId, SortDirection, SortKey, SortOrder, View,
+    AccountId, DatePreset, EntryFilters, FileEntry, FileFilter, FileId, OwnerFilter, SortKey,
+    SortOrder, View,
 };
 
 use crate::account_services::AccountServices;
+use crate::cleanup::CleanupTab;
+use crate::listing::pick_sort;
+use crate::loading::{Loader, Phase};
 use crate::navigation::{History, parent_view};
 use crate::selection::Selection;
 use crate::shared_drives::Registry;
-use crate::snapshot::{SidebarFolder, Snapshot};
+use crate::sidebar_tree::{SidebarFolder, SidebarTree};
+use crate::snapshot::Snapshot;
 use crate::state::{FolderNode, ShellState, Storage, view_title_key};
+use crate::state_map::sort_to_state;
+use crate::state_store::StateStore;
 use crate::theme::EnvExt;
+use load::ContentsSearch;
 
+pub use actions::{Toast, ToastKind};
 pub use select::SelectionInfo;
 
 /// Notifications for views that keep state of their own.
@@ -38,6 +56,18 @@ pub enum DriveEvent {
     /// The user moved to another view; per-view input such as the search
     /// box and the scroll position should reset.
     Navigated,
+    /// The entry at this index of the listing was selected on arrival (a link
+    /// to a file) and should be scrolled into view.
+    Revealed(usize),
+    /// The model set the search text itself (from the command palette).
+    SearchSet,
+}
+
+/// Drive's answer to a search inside file contents.
+#[derive(Debug, Clone)]
+struct ContentsHits {
+    search: ContentsSearch,
+    entries: Arc<Vec<FileEntry>>,
 }
 
 /// Why a listing could not be loaded.
@@ -96,10 +126,22 @@ pub struct DriveModel {
     search: String,
     /// Whole-drive query, after Enter.
     everywhere: Option<String>,
+    /// Modified and owner filters, next to the type filter.
+    filters: EntryFilters,
+    /// Whether the whole-drive query also looks inside file contents.
+    in_contents: bool,
+    /// What Drive answered to the last search inside contents.
+    contents_hits: Option<ContentsHits>,
+    /// The search inside contents that Drive has not answered yet.
+    contents_pending: Option<ContentsSearch>,
     selection: Selection,
     info: Option<SelectionInfo>,
     snapshot: Snapshot,
-    sidebar: Vec<SidebarFolder>,
+    sidebar: SidebarTree,
+    /// The tree of every account that is not the one shown.
+    sidebars: HashMap<AccountId, SidebarTree>,
+    /// Bytes per kind of the owned files, for the storage bar.
+    breakdown: breakdown::Breakdown,
     /// Folders whose update means the current content may have changed.
     watched: HashSet<FileId>,
     status: Status,
@@ -112,6 +154,8 @@ pub struct DriveModel {
     fetching: Option<FileId>,
     /// Folders already fetched this session.
     fetched: HashSet<FileId>,
+    /// An entry to select as soon as the listing shows it.
+    reveal: Option<FileId>,
     /// Bumped by every reload; results of older ones are dropped.
     generation: u64,
     /// Bumped when the account changes; guards tasks that outlive a reload.
@@ -119,6 +163,27 @@ pub struct DriveModel {
     last_progress_reload: Option<std::time::Instant>,
     /// Forwards sync events; dropping it stops the forwarding.
     pump: Option<Task<()>>,
+    /// The notice about an action, and the timer that dismisses it.
+    toast: Option<Toast>,
+    toast_timer: Option<Task<()>>,
+    /// The entry whose name is edited in its row.
+    renaming: Option<FileId>,
+    /// The saved place of the account is being checked; nothing is listed yet.
+    restoring: bool,
+    /// Skeleton timing of the listing, the details panel, the sidebar tree
+    /// and the storage quota.
+    listing_loader: Loader,
+    details_loader: Loader,
+    tree_loader: Loader,
+    quota_loader: Loader,
+    /// Numbers rows that exist only until Drive answers.
+    sequence: u64,
+    /// Counts finished sharing changes, so an open dialog knows to read again.
+    sharing_revision: u64,
+    /// The entries of the internal drag in progress, for dragging out.
+    outbound: Option<drag_out::Outbound>,
+    /// The list of the free-up-space view.
+    cleanup_tab: CleanupTab,
 }
 
 impl EventEmitter<DriveEvent> for DriveModel {}
@@ -133,20 +198,26 @@ impl std::fmt::Debug for DriveModel {
 }
 
 impl DriveModel {
-    pub fn new(shell: Entity<ShellState>) -> Self {
+    pub fn new(shell: Entity<ShellState>, sort: SortOrder, loading: &Loading) -> Self {
         Self {
             shell,
             account: None,
             histories: HashMap::new(),
             history: History::new(View::MyDriveRoot),
-            sort: SortOrder::default(),
+            sort,
             filter: FileFilter::All,
             search: String::new(),
             everywhere: None,
+            filters: EntryFilters::default(),
+            in_contents: false,
+            contents_hits: None,
+            contents_pending: None,
             selection: Selection::default(),
             info: None,
             snapshot: Snapshot::default(),
-            sidebar: Vec::new(),
+            sidebar: SidebarTree::default(),
+            sidebars: HashMap::new(),
+            breakdown: breakdown::Breakdown::default(),
             watched: HashSet::new(),
             status: Status::Loading,
             quota: None,
@@ -155,10 +226,23 @@ impl DriveModel {
             registry: Registry::default(),
             fetching: None,
             fetched: HashSet::new(),
+            reveal: None,
             generation: 0,
             session: 0,
             last_progress_reload: None,
             pump: None,
+            toast: None,
+            toast_timer: None,
+            renaming: None,
+            restoring: false,
+            listing_loader: Loader::new(loading),
+            details_loader: Loader::new(loading),
+            tree_loader: Loader::new(loading),
+            quota_loader: Loader::new(loading),
+            sequence: 0,
+            sharing_revision: 0,
+            outbound: None,
+            cleanup_tab: CleanupTab::default(),
         }
     }
 
@@ -168,18 +252,34 @@ impl DriveModel {
     pub fn attach(&mut self, services: Arc<AccountServices>, cx: &mut Context<Self>) {
         self.park();
         let id = services.id().clone();
-        self.history = self
-            .histories
-            .remove(&id)
-            .unwrap_or_else(|| History::new(View::MyDriveRoot));
+        let parked = self.histories.remove(&id);
+        // The first time an account shows up in this run, it reopens where it was left.
+        let saved = parked
+            .is_none()
+            .then(|| StateStore::get(cx).accounts.get(id.as_str()).cloned())
+            .flatten();
+        self.history = parked.unwrap_or_else(|| History::new(View::MyDriveRoot));
         self.quota = services.quota().as_ref().map(sync::storage_from);
+        #[cfg(debug_assertions)]
+        self.defer_fixture_quota(&services, cx);
+        self.listing_loader.begin_immediate(cx);
+        if self.quota.is_none() {
+            self.quota_loader.begin(cx);
+        } else {
+            self.quota_loader.end(cx);
+        }
         self.synced = services.is_synced();
         self.pump = self.start_pump(&services, cx);
         self.account = Some(services);
         self.reset_view_state();
+        self.sidebar = self.sidebars.remove(&id).unwrap_or_default();
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         cx.emit(DriveEvent::Navigated);
-        self.reload(cx);
+        match saved {
+            Some(saved) => self.restore_place(saved, cx),
+            None => self.reload(cx),
+        }
+        self.refresh_breakdown(cx);
         cx.notify();
     }
 
@@ -188,6 +288,14 @@ impl DriveModel {
         self.park();
         self.reset_view_state();
         self.quota = None;
+        for loader in [
+            &mut self.listing_loader,
+            &mut self.details_loader,
+            &mut self.tree_loader,
+            &mut self.quota_loader,
+        ] {
+            loader.end(cx);
+        }
         cx.notify();
     }
 
@@ -198,6 +306,8 @@ impl DriveModel {
         if let Some(account) = self.account.take() {
             let history = std::mem::replace(&mut self.history, History::new(View::MyDriveRoot));
             self.histories.insert(account.id().clone(), history);
+            let tree = std::mem::take(&mut self.sidebar);
+            self.sidebars.insert(account.id().clone(), tree);
         }
     }
 
@@ -208,16 +318,33 @@ impl DriveModel {
         self.filter = FileFilter::All;
         self.search.clear();
         self.everywhere = None;
+        self.clear_advanced_filters();
         self.selection.clear();
         self.info = None;
         self.snapshot = Snapshot::default();
-        self.sidebar.clear();
+        self.sidebar = SidebarTree::default();
+        self.breakdown = breakdown::Breakdown::default();
         self.watched.clear();
         self.status = Status::Loading;
         self.initial_sync_done = false;
         self.registry.clear();
         self.fetching = None;
         self.fetched.clear();
+        self.reveal = None;
+        self.renaming = None;
+        self.restoring = false;
+        self.toast = None;
+        self.toast_timer = None;
+    }
+
+    /// Forgets what the window said about names outside the list: the notice
+    /// of the last action and a rename in progress. Called when the account
+    /// locks, so none of it is there when it opens again.
+    pub fn forget_transient(&mut self, cx: &mut Context<Self>) {
+        self.toast = None;
+        self.toast_timer = None;
+        self.renaming = None;
+        cx.notify();
     }
 
     // --- What is shown -----------------------------------------------------
@@ -242,6 +369,31 @@ impl DriveModel {
         self.filter
     }
 
+    pub fn filters(&self) -> EntryFilters {
+        self.filters
+    }
+
+    /// Whether the whole-drive search looks inside file contents.
+    pub fn in_contents(&self) -> bool {
+        self.in_contents
+    }
+
+    /// Whether Drive is still answering a search inside contents; the listing
+    /// shows the cache's matches meanwhile.
+    pub fn contents_pending(&self) -> bool {
+        self.contents_pending.is_some()
+    }
+
+    /// Whether a type, date, owner or contents filter is active.
+    pub fn is_filtered(&self) -> bool {
+        self.filter != FileFilter::All || self.has_advanced_filters()
+    }
+
+    /// Whether any filter besides the type narrows the listing.
+    pub fn has_advanced_filters(&self) -> bool {
+        !self.filters.is_empty() || self.in_contents
+    }
+
     /// Entries per filter, for the filter menu.
     pub fn filter_count(&self, filter: FileFilter) -> usize {
         self.snapshot.counts.get(&filter).copied().unwrap_or(0)
@@ -255,16 +407,43 @@ impl DriveModel {
     /// Whether a search or filter narrows the listing.
     pub fn is_narrowed(&self) -> bool {
         self.filter != FileFilter::All
+            || self.has_advanced_filters()
             || !self.search.trim().is_empty()
             || self.everywhere.is_some()
     }
 
-    pub fn sidebar(&self) -> &[SidebarFolder] {
-        &self.sidebar
+    /// The visible rows of the My Drive tree.
+    pub fn sidebar(&self) -> Vec<SidebarFolder> {
+        self.sidebar.rows()
+    }
+
+    /// Whether the My Drive section of the sidebar is unfolded.
+    pub fn sidebar_open(&self) -> bool {
+        self.sidebar.section_open()
     }
 
     pub fn quota(&self) -> Option<Storage> {
         self.quota
+    }
+
+    /// How the placeholder of the listing stands.
+    pub fn listing_phase(&self) -> Phase {
+        self.listing_loader.phase()
+    }
+
+    /// How the placeholders of the details panel stand.
+    pub fn details_phase(&self) -> Phase {
+        self.details_loader.phase()
+    }
+
+    /// How the placeholder of folders being read in the sidebar stands.
+    pub fn tree_phase(&self) -> Phase {
+        self.tree_loader.phase()
+    }
+
+    /// How the placeholder of the storage quota stands.
+    pub fn quota_phase(&self) -> Phase {
+        self.quota_loader.phase()
     }
 
     pub fn selection(&self) -> &Selection {
@@ -390,19 +569,27 @@ impl DriveModel {
 
     /// Common tail of every move: a fresh start in the (new) current view.
     fn arrived(&mut self, cx: &mut Context<Self>) {
+        self.restoring = false;
+        self.renaming = None;
+        self.reveal = None;
         self.filter = FileFilter::All;
         self.search.clear();
         self.everywhere = None;
+        self.clear_advanced_filters();
         self.selection.clear();
         self.info = None;
         if self.is_remote_view() {
             // Slow and not cached: do not leave the previous folder on screen.
             self.snapshot.entries = Arc::default();
             self.status = Status::Loading;
+            self.listing_loader.begin_immediate(cx);
+        } else {
+            self.listing_loader.begin(cx);
         }
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         cx.emit(DriveEvent::Navigated);
         self.reload(cx);
+        self.remember_place(cx);
         cx.notify();
     }
 
@@ -417,12 +604,11 @@ impl DriveModel {
 
     // --- Sort, filter, search ----------------------------------------------
 
+    /// Sorts by `key`, or flips the direction when it is already the key.
     pub fn set_sort(&mut self, key: SortKey, cx: &mut Context<Self>) {
-        let direction = match key {
-            SortKey::Name | SortKey::Kind => SortDirection::Ascending,
-            SortKey::Modified | SortKey::Size => SortDirection::Descending,
-        };
-        self.sort = SortOrder::new(key, direction);
+        self.sort = pick_sort(self.sort, key);
+        let sort = sort_to_state(self.sort);
+        StateStore::update(cx, |state| state.sort = Some(sort));
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         self.reload(cx);
     }
@@ -431,6 +617,43 @@ impl DriveModel {
         self.filter = filter;
         self.shell.update(cx, |shell, cx| shell.close_popovers(cx));
         self.reload(cx);
+    }
+
+    pub fn set_modified(&mut self, modified: Option<DatePreset>, cx: &mut Context<Self>) {
+        self.filters.modified = modified;
+        self.filters_changed(cx);
+    }
+
+    pub fn set_owner(&mut self, owner: Option<OwnerFilter>, cx: &mut Context<Self>) {
+        self.filters.owner = owner;
+        self.filters_changed(cx);
+    }
+
+    /// Looks inside file contents when searching the whole drive.
+    pub fn set_in_contents(&mut self, in_contents: bool, cx: &mut Context<Self>) {
+        self.in_contents = in_contents;
+        self.filters_changed(cx);
+    }
+
+    /// Drops the type, modified, owner and contents filters.
+    pub fn clear_filters(&mut self, cx: &mut Context<Self>) {
+        self.filter = FileFilter::All;
+        self.clear_advanced_filters();
+        self.filters_changed(cx);
+    }
+
+    fn clear_advanced_filters(&mut self) {
+        self.filters = EntryFilters::default();
+        self.in_contents = false;
+        self.contents_hits = None;
+        self.contents_pending = None;
+    }
+
+    /// Reloads after a filter changed. The filter menu stays open so several
+    /// can be combined.
+    fn filters_changed(&mut self, cx: &mut Context<Self>) {
+        self.reload(cx);
+        cx.notify();
     }
 
     /// Filters the open view by name as the user types. Typing again after a
@@ -442,6 +665,19 @@ impl DriveModel {
         self.search = text;
         self.everywhere = None;
         self.reload(cx);
+    }
+
+    /// The text of the search box.
+    pub fn search_text(&self) -> &str {
+        &self.search
+    }
+
+    /// Searches the whole drive for `query` as if it had been typed in the
+    /// search box and submitted.
+    pub fn search_for(&mut self, query: String, cx: &mut Context<Self>) {
+        self.search = query;
+        cx.emit(DriveEvent::SearchSet);
+        self.search_everywhere(cx);
     }
 
     /// Searches the whole drive for the typed text (Enter).
@@ -457,6 +693,9 @@ impl DriveModel {
             // Answered by the API, which takes a moment.
             self.snapshot.entries = Arc::default();
             self.status = Status::Loading;
+            self.listing_loader.begin_immediate(cx);
+        } else {
+            self.listing_loader.begin(cx);
         }
         self.reload(cx);
         cx.notify();

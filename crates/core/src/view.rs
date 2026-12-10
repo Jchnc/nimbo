@@ -10,6 +10,8 @@ pub enum View {
     SharedWithMe,
     SharedDrives,
     Trash,
+    /// Where to free space: the largest files and the duplicated ones.
+    Cleanup,
 }
 
 impl View {
@@ -45,6 +47,7 @@ mod tests {
             View::SharedWithMe,
             View::SharedDrives,
             View::Trash,
+            View::Cleanup,
         ] {
             assert!(view.is_special());
         }

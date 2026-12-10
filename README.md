@@ -36,6 +36,12 @@ cargo test --workspace
 Install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the
 "Desktop development with C++" workload and a Windows SDK, then build as above.
 
+The cache is encrypted with SQLCipher, which builds a vendored OpenSSL. That needs a native Windows
+Perl on the `PATH` ahead of the one that ships with Git ([Strawberry Perl](https://strawberryperl.com/);
+the one in Git's `usr\bin` cannot configure an MSVC build). Install [NASM](https://www.nasm.us/) as well
+to get OpenSSL's assembly implementations: without it the build still works but decryption of a large
+cache is about twice as slow.
+
 ### Ubuntu
 
 ```sh
@@ -50,6 +56,24 @@ sudo apt-get install -y --no-install-recommends \
 ### macOS
 
 Install the Xcode Command Line Tools (`xcode-select --install`), then build as above.
+
+### Windows installer
+
+The installer is built with [WiX Toolset 5](https://wixtoolset.org/), which needs the .NET SDK:
+
+```sh
+dotnet tool install --global wix --version 5.0.2
+wix extension add -g WixToolset.UI.wixext/5.0.2
+cargo xtask msi
+```
+
+This writes `target/dist/nimbo-<version>-windows-x64.msi` and its `.sha256`. The installer is
+per-user: it installs into `%LOCALAPPDATA%\Programs\Nimbo` without administrator rights, which
+is what lets the app update itself. Only that installed copy checks for updates; see
+`[updates]` in `assets/default-config.toml`.
+
+`cargo xtask icons` and `cargo xtask installer-art` regenerate the icon and the installer
+images from `assets/brand/nimbo.svg` and `LICENSE`; their output is committed.
 
 ## Configuration
 

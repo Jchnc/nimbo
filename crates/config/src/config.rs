@@ -8,6 +8,7 @@ use serde::Deserialize;
 use crate::catalog::Catalog;
 use crate::embedded;
 use crate::error::{Error, Result, parse_toml};
+use crate::session_state::LockPrefs;
 
 /// Largest `files.list` page size accepted by the Drive API.
 const DRIVE_MAX_PAGE_SIZE: u32 = 1000;
@@ -19,12 +20,21 @@ pub struct Config {
     pub appearance: Appearance,
     pub runtime: Runtime,
     pub layout: Layout,
+    pub ui: Ui,
     pub sync: SyncSettings,
     pub transfers: Transfers,
     pub auth: Auth,
     pub export: Export,
+    pub updates: Updates,
+    pub logging: Logging,
+    pub state: StateSettings,
+    pub loading: Loading,
+    pub drag_out: DragOut,
+    pub cleanup: Cleanup,
+    pub lock: Lock,
     #[serde(default)]
     pub oauth: OAuth,
+    pub navigation: Navigation,
 }
 
 /// Theme, accent and language selection.
@@ -52,6 +62,43 @@ pub struct Layout {
     pub sidebar_width: u32,
     pub details_width: u32,
     pub details_open: bool,
+    /// How the file list is drawn.
+    pub view_mode: ViewMode,
+}
+
+/// How the file list is drawn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ViewMode {
+    /// One row per entry with the Name, Modified, Type and Size columns.
+    #[default]
+    Table,
+    /// The table with shorter rows.
+    Compact,
+    /// Cards laid out in a responsive grid.
+    Grid,
+}
+
+impl ViewMode {
+    /// Every mode, in the order the switcher shows them.
+    pub const ALL: [ViewMode; 3] = [Self::Table, Self::Compact, Self::Grid];
+
+    /// The value written to `layout.view_mode` in the config file.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Table => "table",
+            Self::Compact => "compact",
+            Self::Grid => "grid",
+        }
+    }
+}
+
+/// Behavior of the interface that is not layout.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ui {
+    /// How long a notice about an action stays on screen, in milliseconds.
+    pub toast_duration_ms: u64,
 }
 
 /// Metadata synchronization settings.
@@ -114,6 +161,179 @@ pub struct Export {
     pub spreadsheet: String,
     pub presentation: String,
     pub drawing: String,
+}
+
+/// Self-update of installed copies from the published releases.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Updates {
+    pub enabled: bool,
+    /// Delay after launch before the first check, in seconds.
+    pub startup_delay_s: u64,
+    /// Time between checks, in hours.
+    pub check_interval_h: u64,
+}
+
+/// Log file retention.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Logging {
+    /// Daily log files kept on disk; older ones are deleted when a new one is
+    /// created.
+    pub retention_days: u32,
+}
+
+/// How the window and view state is remembered between launches.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StateSettings {
+    /// Quiet time after the last change before `state.toml` is written, in
+    /// milliseconds.
+    pub save_debounce_ms: u64,
+}
+
+/// Timing of the loading placeholders.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Loading {
+    /// How long a load runs before a skeleton replaces the content, in
+    /// milliseconds; faster loads never show one.
+    pub skeleton_delay_ms: u64,
+    /// Least time a skeleton stays once shown, in milliseconds, so it does not
+    /// blink.
+    pub skeleton_min_ms: u64,
+}
+
+/// The path bar and the command palette.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Navigation {
+    /// Folders the path bar proposes while typing.
+    pub path_suggestions: u32,
+    /// Ancestors fetched from Drive when a link points at an item the cache lacks.
+    pub link_fetch_depth: u32,
+    /// Entries the command palette lists at most.
+    pub palette_results: u32,
+    /// Quiet time after a keystroke before the palette searches the cache.
+    pub palette_debounce_ms: u64,
+    /// Recently used palette entries remembered and listed first.
+    pub palette_recent: u32,
+}
+
+/// Dragging files out of the window into other applications.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DragOut {
+    pub enabled: bool,
+    /// Most files a single drag may carry, counting those inside folders.
+    pub max_files: u32,
+    /// Seconds the drop target waits for the file list of a drag, which
+    /// takes a while when folders must be listed from Drive.
+    pub plan_timeout_s: u32,
+}
+
+/// The "Free up space" view.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Cleanup {
+    /// Largest files listed.
+    pub largest_limit: u32,
+    /// Duplicate groups listed, biggest reclaimable size first.
+    pub duplicate_groups_limit: u32,
+}
+
+/// App Lock defaults. The lock itself is switched on per account; these are
+/// the values an account starts with, and an account can override most of
+/// them through its [`LockPrefs`].
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lock {
+    /// Minutes without input in the window before an unlocked account locks.
+    pub idle_minutes: u32,
+    /// Lock when the operating system locks the session or goes to sleep.
+    pub lock_on_os_lock: bool,
+    /// Lock when the window is minimized.
+    pub lock_on_minimize: bool,
+    /// Locking drops the key from memory and stops syncing until unlock. When
+    /// off, locking only hides the account and syncing continues.
+    pub strict: bool,
+    /// Shortest password accepted when App Lock is switched on or the
+    /// password is changed.
+    pub min_password_length: u32,
+    /// Wipe the account's local data after this many failed unlocks in a row;
+    /// 0 turns it off.
+    pub wipe_after_failures: u32,
+    /// Leave the email address off the lock screen.
+    pub hide_email: bool,
+}
+
+impl Lock {
+    /// Largest `idle_minutes`: one day.
+    pub const MAX_IDLE_MINUTES: u32 = 24 * 60;
+    /// Bounds of `min_password_length`.
+    pub const PASSWORD_LENGTH_RANGE: std::ops::RangeInclusive<u32> = 4..=128;
+    /// Fewest failures `wipe_after_failures` may name; a smaller number would
+    /// let a couple of typos erase the cache.
+    pub const MIN_WIPE_FAILURES: u32 = 3;
+    /// Most failures `wipe_after_failures` may name.
+    pub const MAX_WIPE_FAILURES: u32 = 100;
+
+    /// The settings of one account: these defaults with the account's own
+    /// choices on top. A choice that is out of range, such as one edited by
+    /// hand in `state.toml`, is ignored.
+    pub fn with_prefs(&self, prefs: &LockPrefs) -> Self {
+        Self {
+            idle_minutes: prefs
+                .idle_minutes
+                .filter(|minutes| (1..=Self::MAX_IDLE_MINUTES).contains(minutes))
+                .unwrap_or(self.idle_minutes),
+            lock_on_os_lock: prefs.lock_on_os_lock.unwrap_or(self.lock_on_os_lock),
+            lock_on_minimize: prefs.lock_on_minimize.unwrap_or(self.lock_on_minimize),
+            strict: prefs.strict.unwrap_or(self.strict),
+            min_password_length: self.min_password_length,
+            wipe_after_failures: prefs
+                .wipe_after_failures
+                .filter(|failures| Self::valid_wipe_after(*failures))
+                .unwrap_or(self.wipe_after_failures),
+            hide_email: prefs.hide_email.unwrap_or(self.hide_email),
+        }
+    }
+
+    /// Whether `failures` is an acceptable `wipe_after_failures`: off, or
+    /// within the allowed range.
+    pub fn valid_wipe_after(failures: u32) -> bool {
+        failures == 0 || (Self::MIN_WIPE_FAILURES..=Self::MAX_WIPE_FAILURES).contains(&failures)
+    }
+
+    fn validate(&self) -> Result<()> {
+        if !(1..=Self::MAX_IDLE_MINUTES).contains(&self.idle_minutes) {
+            return Err(Error::invalid(
+                "lock.idle_minutes",
+                format!("must be between 1 and {}", Self::MAX_IDLE_MINUTES),
+            ));
+        }
+        if !Self::PASSWORD_LENGTH_RANGE.contains(&self.min_password_length) {
+            return Err(Error::invalid(
+                "lock.min_password_length",
+                format!(
+                    "must be between {} and {}",
+                    Self::PASSWORD_LENGTH_RANGE.start(),
+                    Self::PASSWORD_LENGTH_RANGE.end()
+                ),
+            ));
+        }
+        if !Self::valid_wipe_after(self.wipe_after_failures) {
+            return Err(Error::invalid(
+                "lock.wipe_after_failures",
+                format!(
+                    "must be 0 (off) or between {} and {}",
+                    Self::MIN_WIPE_FAILURES,
+                    Self::MAX_WIPE_FAILURES
+                ),
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// Optional OAuth client credentials overriding the build-time ones.
@@ -190,6 +410,7 @@ impl Config {
         let positive = [
             ("layout.sidebar_width", u64::from(self.layout.sidebar_width)),
             ("layout.details_width", u64::from(self.layout.details_width)),
+            ("ui.toast_duration_ms", self.ui.toast_duration_ms),
             ("sync.poll_interval_s", self.sync.poll_interval_s),
             ("auth.sign_in_timeout_s", self.auth.sign_in_timeout_s),
             ("sync.page_size", u64::from(self.sync.page_size)),
@@ -222,6 +443,45 @@ impl Config {
             ),
             ("transfers.retry_base_ms", t.retry_base_ms),
             ("transfers.retry_max_ms", t.retry_max_ms),
+            (
+                "logging.retention_days",
+                u64::from(self.logging.retention_days),
+            ),
+            ("state.save_debounce_ms", self.state.save_debounce_ms),
+            ("updates.check_interval_h", self.updates.check_interval_h),
+            (
+                "navigation.path_suggestions",
+                u64::from(self.navigation.path_suggestions),
+            ),
+            (
+                "navigation.link_fetch_depth",
+                u64::from(self.navigation.link_fetch_depth),
+            ),
+            (
+                "navigation.palette_results",
+                u64::from(self.navigation.palette_results),
+            ),
+            (
+                "navigation.palette_debounce_ms",
+                self.navigation.palette_debounce_ms,
+            ),
+            (
+                "navigation.palette_recent",
+                u64::from(self.navigation.palette_recent),
+            ),
+            ("drag_out.max_files", u64::from(self.drag_out.max_files)),
+            (
+                "drag_out.plan_timeout_s",
+                u64::from(self.drag_out.plan_timeout_s),
+            ),
+            (
+                "cleanup.largest_limit",
+                u64::from(self.cleanup.largest_limit),
+            ),
+            (
+                "cleanup.duplicate_groups_limit",
+                u64::from(self.cleanup.duplicate_groups_limit),
+            ),
         ];
         if let Some((key, _)) = positive.iter().find(|(_, value)| *value == 0) {
             return Err(Error::invalid(*key, "must be greater than zero"));
@@ -238,6 +498,8 @@ impl Config {
                 "must not exceed transfers.retry_max_ms",
             ));
         }
+
+        self.lock.validate()?;
 
         let export = &self.export;
         for (key, format) in [
@@ -297,6 +559,11 @@ mod tests {
         assert_eq!(config.appearance.theme, "oscuro");
         assert_eq!(config.transfers.max_concurrent, 3);
         assert_eq!(config.transfers.download_dir(), None);
+        assert_eq!(config.ui.toast_duration_ms, 4000);
+        assert_eq!(config.logging.retention_days, 7);
+        assert_eq!(config.state.save_debounce_ms, 500);
+        assert_eq!(config.loading.skeleton_delay_ms, 150);
+        assert_eq!(config.loading.skeleton_min_ms, 400);
         assert_eq!(config.oauth, OAuth::default());
     }
 
@@ -352,6 +619,12 @@ mod tests {
                 "transfers.retry_base_ms",
             ),
             ("[export]\ndocument = \"\"", "export.document"),
+            ("[logging]\nretention_days = 0", "logging.retention_days"),
+            ("[state]\nsave_debounce_ms = 0", "state.save_debounce_ms"),
+            (
+                "[updates]\ncheck_interval_h = 0",
+                "updates.check_interval_h",
+            ),
         ] {
             let text = err_text(user);
             assert!(text.contains(key), "expected `{key}` in `{text}`");
@@ -362,6 +635,124 @@ mod tests {
     fn rejects_negative_and_mistyped_values() {
         assert!(Config::load(Some("[sync]\npoll_interval_s = -5"), None).is_err());
         assert!(Config::load(Some("[layout]\ndetails_open = \"yes\""), None).is_err());
+    }
+
+    #[test]
+    fn view_mode_defaults_to_table_and_rejects_unknown_values() {
+        let defaults = Config::defaults().unwrap();
+        assert_eq!(defaults.layout.view_mode, ViewMode::Table);
+        for mode in ViewMode::ALL {
+            let user = format!("[layout]\nview_mode = \"{}\"", mode.as_str());
+            let config = Config::load(Some(&user), None).unwrap();
+            assert_eq!(config.layout.view_mode, mode);
+        }
+        let text = err_text("[layout]\nview_mode = \"mosaic\"");
+        assert!(text.contains("mosaic"), "{text}");
+    }
+
+    #[test]
+    fn loading_timings_may_be_zero_to_disable_the_delay_or_the_minimum() {
+        let user = "[loading]\nskeleton_delay_ms = 0\nskeleton_min_ms = 0";
+        let config = Config::load(Some(user), None).unwrap();
+        assert_eq!(config.loading.skeleton_delay_ms, 0);
+        assert_eq!(config.loading.skeleton_min_ms, 0);
+    }
+
+    #[test]
+    fn drag_out_and_cleanup_limits_must_be_positive() {
+        let defaults = Config::defaults().unwrap();
+        assert!(defaults.drag_out.enabled);
+        for (user, key) in [
+            ("[drag_out]\nmax_files = 0", "drag_out.max_files"),
+            ("[drag_out]\nplan_timeout_s = 0", "drag_out.plan_timeout_s"),
+            ("[cleanup]\nlargest_limit = 0", "cleanup.largest_limit"),
+            (
+                "[cleanup]\nduplicate_groups_limit = 0",
+                "cleanup.duplicate_groups_limit",
+            ),
+        ] {
+            assert!(err_text(user).contains(key), "{user}");
+        }
+    }
+
+    #[test]
+    fn lock_defaults_are_conservative() {
+        let lock = Config::defaults().unwrap().lock;
+        assert_eq!(lock.idle_minutes, 5);
+        assert!(lock.lock_on_os_lock);
+        assert!(!lock.lock_on_minimize);
+        assert!(!lock.strict);
+        assert_eq!(lock.min_password_length, 8);
+        assert_eq!(lock.wipe_after_failures, 0);
+        assert!(!lock.hide_email);
+    }
+
+    #[test]
+    fn lock_values_are_validated() {
+        for (user, key) in [
+            ("[lock]\nidle_minutes = 0", "lock.idle_minutes"),
+            ("[lock]\nidle_minutes = 1441", "lock.idle_minutes"),
+            (
+                "[lock]\nmin_password_length = 3",
+                "lock.min_password_length",
+            ),
+            (
+                "[lock]\nmin_password_length = 129",
+                "lock.min_password_length",
+            ),
+            (
+                "[lock]\nwipe_after_failures = 1",
+                "lock.wipe_after_failures",
+            ),
+            (
+                "[lock]\nwipe_after_failures = 101",
+                "lock.wipe_after_failures",
+            ),
+        ] {
+            assert!(err_text(user).contains(key), "{user}");
+        }
+        for user in [
+            "[lock]\nwipe_after_failures = 0",
+            "[lock]\nwipe_after_failures = 10",
+            "[lock]\nidle_minutes = 1440",
+        ] {
+            assert!(Config::load(Some(user), None).is_ok(), "{user}");
+        }
+    }
+
+    #[test]
+    fn lock_rejects_unknown_keys() {
+        assert!(err_text("[lock]\nbogus = 1").contains("bogus"));
+    }
+
+    #[test]
+    fn account_choices_win_over_the_defaults() {
+        let defaults = Config::defaults().unwrap().lock;
+        let prefs = LockPrefs {
+            idle_minutes: Some(15),
+            strict: Some(true),
+            hide_email: Some(true),
+            wipe_after_failures: Some(10),
+            ..LockPrefs::default()
+        };
+        let effective = defaults.with_prefs(&prefs);
+        assert_eq!(effective.idle_minutes, 15);
+        assert!(effective.strict);
+        assert!(effective.hide_email);
+        assert_eq!(effective.wipe_after_failures, 10);
+        assert_eq!(effective.lock_on_os_lock, defaults.lock_on_os_lock);
+        assert_eq!(effective.min_password_length, defaults.min_password_length);
+    }
+
+    #[test]
+    fn out_of_range_account_choices_are_ignored() {
+        let defaults = Config::defaults().unwrap().lock;
+        let prefs = LockPrefs {
+            idle_minutes: Some(0),
+            wipe_after_failures: Some(1),
+            ..LockPrefs::default()
+        };
+        assert_eq!(defaults.with_prefs(&prefs), defaults);
     }
 
     #[test]

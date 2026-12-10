@@ -1,0 +1,94 @@
+<!--
+  Per-user installer for Nimbo, built with WiX Toolset 5 (`cargo xtask msi`).
+
+  Installs into %LOCALAPPDATA%\Programs\Nimbo without administrator rights, so
+  the in-app updater can install new versions silently. The UpgradeCode must
+  never change: it is what lets a new version replace the installed one.
+
+  Preprocessor variables, passed by xtask:
+    Version     product version, from the workspace manifest
+    BinDir      folder holding nimbo.exe
+    RootDir     repository root (license files)
+    ArtDir      folder holding the installer bitmaps and license.rtf
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Nimbo"
+           Manufacturer="Jean Christopher"
+           Version="$(Version)"
+           UpgradeCode="{0F84C81D-F659-4023-AC05-63B245048D61}"
+           Scope="perUser"
+           Compressed="yes">
+    <SummaryInformation Description="Nimbo $(Version) installer" />
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="!(loc.DowngradeError)" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="NimboIcon" SourceFile="$(RootDir)\assets\brand\nimbo.ico" />
+    <Property Id="ARPPRODUCTICON" Value="NimboIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Jchnc/nimbo" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Jchnc/nimbo/issues" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(ArtDir)\license.rtf" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(ArtDir)\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(ArtDir)\dialog.bmp" />
+
+    <!-- Offer to start Nimbo from the last page of the installer. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="!(loc.LaunchNimbo)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="LaunchNimbo" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]nimbo.exe&quot;" Return="asyncNoWait" Impersonate="yes" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchNimbo"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Nimbo">
+          <Directory Id="LicensesFolder" Name="licenses" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <!--
+      Per-user components keep an HKCU value as their key path (files in the
+      user profile cannot be one) and remove the folders they create. Their
+      GUIDs are fixed for the same reason: WiX cannot derive them.
+    -->
+    <Feature Id="Main" Title="Nimbo" Level="1">
+      <Component Id="Executable" Directory="INSTALLFOLDER" Guid="{A0E879C5-4CB1-4D09-BCAC-7AF79518F6CF}">
+        <File Id="NimboExe" Source="$(BinDir)\nimbo.exe" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\Nimbo" Name="Executable" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+      </Component>
+
+      <Component Id="License" Directory="INSTALLFOLDER" Guid="{DEE3D179-40DE-4668-AFAA-6BBC9E188CAF}">
+        <File Id="LicenseTxt" Source="$(RootDir)\LICENSE" Name="LICENSE.txt" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\Nimbo" Name="License" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <Component Id="ThirdPartyLicenses" Directory="LicensesFolder" Guid="{5FE8FF49-F7C6-46C5-B770-F885A702DA2D}">
+        <File Id="GeistLicense" Source="$(RootDir)\assets\licenses\Geist-OFL.txt" KeyPath="no" />
+        <File Id="LucideLicense" Source="$(RootDir)\assets\licenses\Lucide-LICENSE.txt" KeyPath="no" />
+        <File Id="LicensesReadme" Source="$(RootDir)\assets\licenses\README.md" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\Nimbo" Name="ThirdPartyLicenses" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFolder Id="RemoveLicensesFolder" Directory="LicensesFolder" On="uninstall" />
+      </Component>
+
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+        <Shortcut Id="NimboShortcut"
+                  Name="Nimbo"
+                  Description="!(loc.ShortcutDescription)"
+                  Target="[INSTALLFOLDER]nimbo.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="NimboIcon" />
+        <RegistryValue Root="HKCU" Key="Software\Nimbo" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

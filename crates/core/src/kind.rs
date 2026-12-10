@@ -179,7 +179,7 @@ fn native_type(mime_type: &str) -> Option<&'static (&'static str, &'static str, 
 ///
 /// Returns `None` for names without a dot, dotfiles, trailing dots and
 /// suffixes that are too long or not alphanumeric (e.g. `Report v1.2 final`).
-fn extension(name: &str) -> Option<String> {
+pub(crate) fn extension(name: &str) -> Option<String> {
     let lower = name.to_lowercase();
     if lower.ends_with(".tar.gz") {
         return Some("tgz".to_owned());

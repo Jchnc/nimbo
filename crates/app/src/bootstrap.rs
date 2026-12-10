@@ -26,9 +26,11 @@ pub fn load() -> Result<Bootstrap> {
     let dirs = AppDirs::new(&meta.qualifier, &meta.organization, &meta.application)
         .context("resolving the standard directories")?;
     dirs.ensure().context("creating the app directories")?;
-    let log_guard = init_logging(&dirs);
-
-    let config = load_config(&dirs)?;
+    let (config, config_error) = load_config(&dirs)?;
+    let log_guard = init_logging(&dirs, config.logging.retention_days);
+    if let Some(error) = config_error {
+        tracing::error!(%error, "invalid configuration, using the defaults");
+    }
     let catalog = Catalog::embedded().context("loading themes and accents")?;
     let i18n = load_i18n(&config)?;
     let keymap = embedded::keymap().context("loading the keymap")?;
@@ -38,15 +40,16 @@ pub fn load() -> Result<Bootstrap> {
 }
 
 /// User settings over the defaults. An unreadable or invalid user file is
-/// reported and ignored so the app still starts.
-fn load_config(dirs: &AppDirs) -> Result<Config> {
+/// ignored so the app still starts; the problem is returned for the caller to
+/// report once logging is up (the log setup itself reads the settings).
+fn load_config(dirs: &AppDirs) -> Result<(Config, Option<nimbo_config::Error>)> {
     let user = dirs.config_dir().join(USER_CONFIG_FILE);
     let local = dirs.config_dir().join(LOCAL_CONFIG_FILE);
     match Config::load_files(&user, &local) {
-        Ok(config) => Ok(config),
+        Ok(config) => Ok((config, None)),
         Err(error) => {
-            tracing::error!(%error, "invalid configuration, using the defaults");
-            Config::defaults().context("loading the default configuration")
+            let defaults = Config::defaults().context("loading the default configuration")?;
+            Ok((defaults, Some(error)))
         }
     }
 }
@@ -64,9 +67,22 @@ fn load_i18n(config: &Config) -> Result<I18n> {
     }
 }
 
-fn init_logging(dirs: &AppDirs) -> WorkerGuard {
-    let appender = rolling::daily(dirs.logs_dir(), LOG_FILE_PREFIX);
-    let (writer, guard) = tracing_appender::non_blocking(appender);
+/// Logs to a daily file under the logs directory, keeping the newest
+/// `retention_days` files. When the directory cannot be used the log goes to
+/// stderr, so a broken disk never keeps the app from starting.
+fn init_logging(dirs: &AppDirs, retention_days: u32) -> WorkerGuard {
+    let appender = rolling::Builder::new()
+        .rotation(rolling::Rotation::DAILY)
+        .filename_prefix(LOG_FILE_PREFIX)
+        .max_log_files(retention_days as usize)
+        .build(dirs.logs_dir());
+    let (writer, guard) = match appender {
+        Ok(appender) => tracing_appender::non_blocking(appender),
+        Err(error) => {
+            eprintln!("could not open the log file: {error}");
+            tracing_appender::non_blocking(std::io::stderr())
+        }
+    };
     let filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_LOG_FILTER));
     tracing_subscriber::fmt()
