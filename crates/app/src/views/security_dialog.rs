@@ -4,10 +4,11 @@
 
 use gpui_kit::AppContext as _;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::scroll::Scrollbar;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, AnyView, App, Context, Entity, FontWeight, IntoElement, SharedString, Subscription,
-    Window, div, relative,
+    AnyElement, AnyView, App, Context, Entity, FontWeight, IntoElement, ScrollHandle, SharedString,
+    Subscription, Window, div, relative,
 };
 use nimbo_core::AccountId;
 
@@ -56,6 +57,8 @@ pub struct SecurityDialog {
     busy: bool,
     /// The fields are emptied at the next frame, which has a window for it.
     needs_clear: bool,
+    /// The settings page scrolls when the window is short.
+    scroll: ScrollHandle,
     notice: Option<Notice>,
     _subscriptions: Vec<Subscription>,
 }
@@ -131,6 +134,7 @@ impl SecurityDialog {
             attempted: false,
             busy: false,
             needs_clear: false,
+            scroll: ScrollHandle::new(),
             notice: None,
             _subscriptions: subscriptions,
         }
@@ -368,6 +372,9 @@ fn group(colors: &Colors, rows: Vec<AnyElement>) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
+        // Keeps its full height so the page scrolls; clipping its own rows to
+        // fit would hide the last settings.
+        .flex_none()
         .border_1()
         .border_color(colors.border)
         .rounded(metrics::RADIUS_CONTROL)
@@ -794,17 +801,25 @@ impl SecurityDialog {
                     },
                 )),
             );
-        let body = div()
+        let content = div()
             .id("security-body")
             .flex()
             .flex_col()
             .gap(metrics::SECURITY_SECTION_GAP)
             .max_h(metrics::SECURITY_BODY_MAX_HEIGHT)
+            .pr(metrics::SCROLLBAR_GUTTER)
             .overflow_y_scroll()
+            .track_scroll(&self.scroll)
             .child(group(colors, rows))
             .child(account_actions)
             .child(note(env.t("security.no_recovery"), colors.text2))
             .children(self.notice_line(env, cx));
+        // The scrollbar shows that more settings follow when the window is
+        // too short for all of them.
+        let body = div()
+            .relative()
+            .child(content)
+            .child(Scrollbar::vertical(&self.scroll));
         surface()
             .child(header(env, env.t("security.status_on")))
             .child(body)
