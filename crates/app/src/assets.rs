@@ -13,10 +13,6 @@ const FONTS: [&[u8]; 5] = [
     include_bytes!("../../../assets/fonts/GeistMono-Medium.ttf"),
 ];
 
-/// The Nimbo mark, shown on the lock screen.
-pub const BRAND_MARK: &str = "brand/nimbo-256.png";
-const BRAND_MARK_BYTES: &[u8] = include_bytes!("../../../assets/brand/nimbo-256.png");
-
 const ICON_PREFIX: &str = "icons/";
 const ICON_EXTENSION: &str = ".svg";
 const STROKE_ATTRIBUTE: &str = "stroke-width=\"2\"";
@@ -145,9 +141,6 @@ pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> gpui_kit::Result<Option<Cow<'static, [u8]>>> {
-        if path == BRAND_MARK {
-            return Ok(Some(Cow::Borrowed(BRAND_MARK_BYTES)));
-        }
         let (file, query) = path.split_once('?').unwrap_or((path, ""));
         let Some(stem) = file
             .strip_prefix(ICON_PREFIX)

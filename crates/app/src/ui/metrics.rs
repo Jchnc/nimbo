@@ -605,7 +605,6 @@ pub const SWITCH_HEIGHT: Pixels = px(20.);
 pub const SWITCH_INSET: Pixels = px(2.);
 pub const SWITCH_KNOB: Pixels = px(14.);
 /// The Nimbo mark above the lock card's identity block.
-pub const LOCK_MARK_SIZE: Pixels = px(52.);
 pub const LOCK_CARD_WIDTH: Pixels = px(380.);
 pub const LOCK_CARD_PADDING: Pixels = px(32.);
 pub const LOCK_CARD_GAP: Pixels = px(16.);

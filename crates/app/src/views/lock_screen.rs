@@ -9,13 +9,13 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, App, Context, ElementId, Entity, FontWeight,
-    MouseButton, Subscription, Task, Window, div, img, px,
+    MouseButton, Subscription, Task, Window, div, px,
 };
 use nimbo_core::AccountId;
 
 use super::window_controls::{WindowControls, drag_region};
 use crate::accounts::{Account, AccountsModel};
-use crate::assets::{BRAND_MARK, IconName};
+use crate::assets::IconName;
 use crate::lock::policy::{attempts_before_wipe, format_wait, shake_offset};
 use crate::lock::{Attempt, BiometricKind, Entry, Failure, LockModel, Password, Phase, Work};
 use crate::theme::{Env, EnvExt};
@@ -282,7 +282,7 @@ impl Render for LockScreen {
                 .p(metrics::LOCK_CARD_PADDING)
                 .w(metrics::LOCK_CARD_WIDTH)
                 .rounded(metrics::RADIUS_PANEL)
-                .child(mark())
+                .child(mark(cx))
                 .into_any_element(),
         };
         div()
@@ -330,8 +330,23 @@ impl Render for LockScreen {
     }
 }
 
-fn mark() -> impl IntoElement {
-    img(BRAND_MARK).size(metrics::LOCK_MARK_SIZE).flex_none()
+/// The Nimbo mark as the welcome screen draws it, in the accent color.
+fn mark(cx: &App) -> impl IntoElement + use<> {
+    let colors = cx.env().colors();
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(metrics::WELCOME_LOGO_SIZE)
+        .rounded(metrics::WELCOME_LOGO_RADIUS)
+        .bg(colors.accent)
+        .text_color(colors.on_accent)
+        .child(
+            Icon::new(IconName::Cloud)
+                .size(metrics::WELCOME_LOGO_ICON_SIZE)
+                .stroke(metrics::ICON_STROKE_LOGO),
+        )
 }
 
 impl LockScreen {
@@ -500,7 +515,7 @@ impl LockScreen {
             });
 
         Self::surface()
-            .child(mark())
+            .child(mark(cx))
             .child(identity)
             .child(
                 div()
@@ -656,7 +671,7 @@ impl LockScreen {
     fn wiping(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let env = cx.env();
         Self::surface()
-            .child(mark())
+            .child(mark(cx))
             .child(
                 div()
                     .text_color(env.colors().text2)
