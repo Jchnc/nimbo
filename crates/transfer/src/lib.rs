@@ -8,6 +8,7 @@
 //! [`TransferManager::subscribe`] (see [`event`]).
 
 mod config;
+mod content;
 mod download;
 mod error;
 pub mod event;
@@ -21,6 +22,7 @@ mod store;
 mod upload;
 
 pub use config::{CHUNK_UNIT, ChunkSize, ManagerConfig};
+pub use content::{ContentSource, ContentStream};
 pub use error::{StoreError, TransferError};
 pub use event::{QueueSnapshot, TransferEvent, TransferSnapshot};
 pub use manager::TransferManager;

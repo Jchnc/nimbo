@@ -4,6 +4,8 @@
 mod export;
 mod ranged;
 
+pub(crate) use export::{is_native, target_for};
+
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 

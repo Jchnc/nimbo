@@ -13,6 +13,7 @@ use tokio::time::MissedTickBehavior;
 use tracing::{debug, warn};
 
 use crate::config::ManagerConfig;
+use crate::content::ContentSource;
 use crate::error::TransferError;
 use crate::event::{QueueSnapshot, TransferEvent};
 use crate::job::{Job, Outcome};
@@ -108,6 +109,12 @@ impl TransferManager {
         inner.publish_now();
         inner.schedule();
         Ok(restored)
+    }
+
+    /// A reader of Drive content that bypasses the queue, for files dragged
+    /// out of the window.
+    pub fn content_source(&self) -> ContentSource {
+        ContentSource::new(self.inner.client.clone(), self.inner.config.export.clone())
     }
 
     /// Queues one local file for upload into `parent`.
