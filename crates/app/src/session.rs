@@ -252,8 +252,13 @@ impl Session {
             return;
         };
         let env = cx.env();
+        let key = cx
+            .global::<Services>()
+            .lock()
+            .and_then(|lock| lock.key(&id));
         let params = OpenParams {
             cache_path: env.dirs.account_dir(id.as_str()).join("cache.db"),
+            key,
             config: env.config.clone(),
             user_agent: format!("{}/{}", env.meta.name, env!("CARGO_PKG_VERSION")),
             source: Source::Live {
@@ -335,6 +340,7 @@ impl Session {
         let env = cx.env();
         let params = OpenParams {
             cache_path: path,
+            key: None,
             config: env.config.clone(),
             user_agent: env.meta.name.clone(),
             source: Source::Fixture {

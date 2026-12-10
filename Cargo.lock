@@ -4683,6 +4683,7 @@ dependencies = [
  "nimbo-platform",
  "nimbo-transfer",
  "nimbo-update",
+ "nimbo-vault",
  "reqwest",
  "tempfile",
  "thiserror 2.0.21",
@@ -4692,6 +4693,7 @@ dependencies = [
  "tracing-appender",
  "tracing-subscriber",
  "winresource",
+ "zeroize",
 ]
 
 [[package]]

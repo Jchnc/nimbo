@@ -11,7 +11,11 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result};
 use gpui_kit::Global;
-use nimbo_auth::{AuthManager, AuthSettings, ClientCredentials, Endpoints, KeyringStore};
+use nimbo_auth::{
+    AuthManager, AuthSettings, ClientCredentials, Endpoints, KeyringStore, SecretStore,
+};
+
+use crate::lock::vault_service::{Secrets, VaultLockService};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::oneshot;
 
@@ -23,6 +27,8 @@ pub struct Services {
     handle: Handle,
     http: reqwest::Client,
     auth: Option<AuthManager>,
+    /// App Lock over the key vault; present whenever real accounts are.
+    lock: Option<Arc<VaultLockService>>,
     /// Delay before every job, for looking at loading states.
     #[cfg(debug_assertions)]
     latency: Option<Duration>,
@@ -43,7 +49,7 @@ impl Services {
             .user_agent(user_agent)
             .build()
             .context("could not create the HTTP client")?;
-        let auth = match ClientCredentials::resolve(&env.config.oauth) {
+        let (auth, lock) = match ClientCredentials::resolve(&env.config.oauth) {
             Ok(credentials) => {
                 let settings = AuthSettings {
                     service: env.meta.id.clone(),
@@ -52,13 +58,24 @@ impl Services {
                     endpoints: Endpoints::default(),
                     expiry_margin: Duration::from_secs(env.config.auth.token_expiry_margin_s),
                 };
-                let manager = AuthManager::new(settings, http.clone(), Arc::new(KeyringStore))
+                // Tokens of protected accounts are sealed with their keys; the
+                // lock service registers a key when its account is unlocked.
+                let keychain: Arc<dyn SecretStore> = Arc::new(KeyringStore);
+                let secrets = Arc::new(Secrets::new(keychain));
+                let manager = AuthManager::new(settings, http.clone(), secrets.clone())
                     .context("could not load the account list")?;
-                Some(manager)
+                let lock = VaultLockService::new(
+                    env.dirs.clone(),
+                    env.meta.id.clone(),
+                    manager.clone(),
+                    secrets,
+                    env.t("lock.biometric_reason"),
+                );
+                (Some(manager), Some(Arc::new(lock)))
             }
             Err(error) => {
                 tracing::warn!(%error, "OAuth credentials are not configured");
-                None
+                (None, None)
             }
         };
         Ok(Self {
@@ -66,6 +83,7 @@ impl Services {
             _runtime: runtime,
             http,
             auth,
+            lock,
             #[cfg(debug_assertions)]
             latency: crate::dev_fixture::latency(),
         })
@@ -74,6 +92,12 @@ impl Services {
     /// The account manager; `None` when no OAuth credentials are configured.
     pub fn auth(&self) -> Option<&AuthManager> {
         self.auth.as_ref()
+    }
+
+    /// App Lock for real accounts; `None` when no OAuth credentials are
+    /// configured.
+    pub fn lock(&self) -> Option<&Arc<VaultLockService>> {
+        self.lock.as_ref()
     }
 
     /// A handle to the runtime, for blocking code on its own thread (such as

@@ -130,7 +130,7 @@ impl Shell {
             .unwrap_or_default();
         let loading = cx.env().config.loading.clone();
         let drive = cx.new(|_| DriveModel::new(shell.clone(), sort, &loading));
-        let lock = LockModel::install(lock::default_service(), accounts.clone(), cx);
+        let lock = LockModel::install(lock::default_service(cx), accounts.clone(), cx);
         let session = cx.new(|cx| {
             Session::new(
                 shell.clone(),

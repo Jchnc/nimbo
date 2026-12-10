@@ -21,9 +21,6 @@
 //!   service nor the interface may put a password, key or account name in a
 //!   log line.
 
-// Until the real backend lands, only the debug fake constructs these values.
-#![cfg_attr(not(debug_assertions), allow(dead_code))]
-
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
