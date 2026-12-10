@@ -14,8 +14,14 @@ name = "nimbo"
 path = "src/main.rs"
 
 [dependencies]
+nimbo-config.workspace = true
+nimbo-core.workspace = true
+nimbo-platform.workspace = true
 gpui-kit.workspace = true
 anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-appender.workspace = true
 
 [lints]
 workspace = true

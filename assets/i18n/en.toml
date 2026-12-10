@@ -172,6 +172,7 @@ files_size = "Files size"
 folders = "Folders"
 files = "Files"
 owner_me = "Me"
+view = "View"
 
 [transfers]
 title = "Transfers"

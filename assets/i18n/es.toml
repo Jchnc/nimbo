@@ -172,6 +172,7 @@ files_size = "Tamaño de archivos"
 folders = "Carpetas"
 files = "Archivos"
 owner_me = "Yo"
+view = "Vista"
 
 [transfers]
 title = "Transferencias"
