@@ -262,7 +262,7 @@ impl TransfersModel {
         // The result is only logged, so the receiver is not needed.
         drop(cx.global::<Services>().spawn(async move {
             if let Err(error) = operation.await {
-                tracing::warn!(%error, command = name, "transfer command failed");
+                tracing::warn!(error = %error.redacted(), command = name, "transfer command failed");
             }
         }));
     }

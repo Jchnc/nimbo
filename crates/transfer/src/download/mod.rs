@@ -60,7 +60,7 @@ pub(crate) async fn discard_partial(record: &TransferRecord) {
     if let Err(error) = tokio::fs::remove_file(&part).await
         && error.kind() != ErrorKind::NotFound
     {
-        warn!(path = %part.display(), %error, "could not delete a partial download");
+        warn!(id = %record.id, %error, "could not delete a partial download");
     }
 }
 

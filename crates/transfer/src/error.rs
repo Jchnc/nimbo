@@ -52,6 +52,18 @@ pub enum TransferError {
 }
 
 impl TransferError {
+    /// A description for log files: local paths and file names are left out.
+    ///
+    /// The regular [`Display`](std::fmt::Display) text names the file, which is
+    /// right for the transfers list but must not reach a log file.
+    pub fn redacted(&self) -> String {
+        match self {
+            Self::Io { source, .. } => format!("i/o error: {}", source.kind()),
+            Self::Unsupported(_) => "unsupported transfer".to_owned(),
+            other => other.to_string(),
+        }
+    }
+
     pub(crate) fn io(path: impl Into<PathBuf>, source: io::Error) -> Self {
         Self::Io {
             path: path.into(),
@@ -69,5 +81,30 @@ impl StoreError {
     /// Wraps the backend's error.
     pub fn new(source: impl Into<Box<dyn Error + Send + Sync>>) -> Self {
         Self(source.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redacted_errors_do_not_name_files() {
+        let io = TransferError::io(
+            "C:/Users/someone/Taxes 2025.pdf",
+            io::Error::from(io::ErrorKind::PermissionDenied),
+        );
+        assert!(io.to_string().contains("Taxes"));
+        assert!(!io.redacted().contains("Taxes"));
+        assert!(!io.redacted().contains("someone"));
+
+        let unsupported = TransferError::Unsupported("Taxes 2025.pdf is not a regular file".into());
+        assert!(!unsupported.redacted().contains("Taxes"));
+
+        let checksum = TransferError::ChecksumMismatch {
+            expected: "a".into(),
+            actual: "b".into(),
+        };
+        assert_eq!(checksum.redacted(), checksum.to_string());
     }
 }
