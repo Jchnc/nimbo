@@ -311,6 +311,7 @@ impl Config {
                 u64::from(self.logging.retention_days),
             ),
             ("state.save_debounce_ms", self.state.save_debounce_ms),
+            ("updates.check_interval_h", self.updates.check_interval_h),
         ];
         if let Some((key, _)) = positive.iter().find(|(_, value)| *value == 0) {
             return Err(Error::invalid(*key, "must be greater than zero"));
@@ -448,6 +449,10 @@ mod tests {
             ("[export]\ndocument = \"\"", "export.document"),
             ("[logging]\nretention_days = 0", "logging.retention_days"),
             ("[state]\nsave_debounce_ms = 0", "state.save_debounce_ms"),
+            (
+                "[updates]\ncheck_interval_h = 0",
+                "updates.check_interval_h",
+            ),
         ] {
             let text = err_text(user);
             assert!(text.contains(key), "expected `{key}` in `{text}`");

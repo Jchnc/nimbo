@@ -120,7 +120,7 @@ impl UpdatesModel {
                 }
                 cx.background_executor()
                     .timer(Duration::from_secs(
-                        settings.check_interval_h * SECONDS_PER_HOUR,
+                        settings.check_interval_h.saturating_mul(SECONDS_PER_HOUR),
                     ))
                     .await;
             }
