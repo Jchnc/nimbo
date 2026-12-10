@@ -151,6 +151,12 @@ impl Vault {
         ))
     }
 
+    /// Wrong passwords in a row since the last successful unlock.
+    pub fn failed_attempts(dir: &Path) -> Result<u32> {
+        let file = VaultFile::load(dir)?.ok_or(VaultError::NotEnabled)?;
+        Ok(file.attempts.failed)
+    }
+
     /// Stores the opaque blob the platform produced from `key` for biometric unlock.
     ///
     /// # Errors
@@ -421,6 +427,17 @@ mod tests {
         let text = std::fs::read_to_string(VaultFile::path(dir.path())).unwrap();
         assert!(!text.contains(&STANDARD.encode(key.as_bytes())));
         assert!(!text.contains("hunter2-password"));
+    }
+
+    #[test]
+    fn failed_attempts_are_reported_until_an_unlock_clears_them() {
+        let (dir, _) = enabled("right");
+        assert_eq!(Vault::failed_attempts(dir.path()).unwrap(), 0);
+        wrong(dir.path(), "wrong", at(1_000));
+        wrong(dir.path(), "wrong", at(1_001));
+        assert_eq!(Vault::failed_attempts(dir.path()).unwrap(), 2);
+        Vault::unlock_with_password(dir.path(), &account(), "right").unwrap();
+        assert_eq!(Vault::failed_attempts(dir.path()).unwrap(), 0);
     }
 
     #[test]
