@@ -5,6 +5,9 @@ theme = "oscuro"            # oscuro | medianoche | claro
 accent = "celeste"          # id from accents.toml
 language = "es"
 
+[runtime]
+worker_threads = 4          # tokio threads for network, keychain and database work
+
 [layout]
 sidebar_width = 240
 details_width = 272
@@ -14,6 +17,9 @@ details_open = true
 poll_interval_s = 30
 page_size = 1000
 sync_on_focus = true
+request_timeout_s = 30      # per-request timeout of listings and sync (not of transfers)
+recent_limit = 100          # entries shown by the Recent view
+progress_refresh_ms = 1000  # minimum time between list refreshes while the first indexing runs
 
 [transfers]
 max_concurrent = 3
@@ -22,6 +28,7 @@ simple_upload_max_mb = 5
 parallel_download_min_mb = 64
 parallel_download_parts = 4
 speed_window_s = 3
+progress_interval_ms = 250  # how often transfer progress reaches the UI
 retry_max_attempts = 8
 retry_base_ms = 500
 retry_max_ms = 30000
