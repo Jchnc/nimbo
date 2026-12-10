@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use nimbo_auth::{
     AccountStatus, AuthError, AuthManager, AuthSettings, CancellationToken, ClientCredentials,
-    Endpoints, MemoryStore, SecretStore,
+    Endpoints, MemoryStore, SealedStore, SecretStore,
 };
 use serde_json::json;
 use tempfile::TempDir;
@@ -32,6 +32,10 @@ impl Fixture {
     }
 
     fn manager(&self) -> AuthManager {
+        self.manager_with(self.store.clone())
+    }
+
+    fn manager_with(&self, store: Arc<dyn SecretStore>) -> AuthManager {
         let uri = self.server.uri();
         let settings = AuthSettings {
             service: SERVICE.into(),
@@ -47,7 +51,6 @@ impl Fixture {
             },
             expiry_margin: Duration::from_secs(60),
         };
-        let store: Arc<dyn SecretStore> = self.store.clone();
         AuthManager::new(settings, reqwest::Client::new(), store).unwrap()
     }
 
@@ -293,4 +296,41 @@ async fn set_active_validates_the_account() {
         manager.set_active(&"nobody".into()),
         Err(AuthError::UnknownAccount(_))
     ));
+}
+
+#[tokio::test]
+async fn a_locked_account_cannot_refresh_until_unlocked() {
+    let fx = Fixture::new().await;
+    let user = "ada@example.com";
+    let sealed = Arc::new(SealedStore::new(MemoryStore::new()));
+    let key = nimbo_vault::AccountKey::generate().unwrap();
+    sealed.unlock(user, key.clone());
+    sealed.set(SERVICE, user, "refresh-1").unwrap();
+    std::fs::write(
+        fx.dir.path().join("accounts.toml"),
+        "active = \"sub-1\"\n[[accounts]]\nid = \"sub-1\"\nemail = \"ada@example.com\"\n\
+         name = \"Ada\"\norder = 0\n",
+    )
+    .unwrap();
+    Mock::given(method("POST"))
+        .and(path("/token"))
+        .and(body_string_contains("refresh_token=refresh-1"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"access_token": "access-2", "expires_in": 3600})),
+        )
+        .expect(1)
+        .mount(&fx.server)
+        .await;
+    let manager = fx.manager_with(sealed.clone());
+    let id = nimbo_core::AccountId::new("sub-1");
+
+    sealed.lock(user);
+    let error = manager.access_token(&id).await.unwrap_err();
+    assert!(matches!(error, AuthError::Locked), "got {error:?}");
+    assert_eq!(manager.status(&id), AccountStatus::Ready);
+
+    sealed.unlock(user, key);
+    let token = manager.access_token(&id).await.unwrap();
+    assert_eq!(token.secret(), "access-2");
 }

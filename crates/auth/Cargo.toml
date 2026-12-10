@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 nimbo-config.workspace = true
 nimbo-core.workspace = true
+nimbo-vault.workspace = true
 base64.workspace = true
 keyring.workspace = true
 rand.workspace = true

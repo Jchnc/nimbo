@@ -4702,6 +4702,7 @@ dependencies = [
  "keyring",
  "nimbo-config",
  "nimbo-core",
+ "nimbo-vault",
  "rand 0.10.5",
  "reqwest",
  "serde",

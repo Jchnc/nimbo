@@ -45,6 +45,9 @@ pub enum AuthError {
     /// An endpoint URL could not be parsed.
     #[error("invalid endpoint URL")]
     InvalidEndpoint(#[from] url::ParseError),
+    /// The account is locked: its secret is sealed and no key is available.
+    #[error("the account is locked")]
+    Locked,
     /// The OS keychain failed.
     #[error("keychain error: {0}")]
     Keychain(String),

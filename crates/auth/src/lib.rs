@@ -13,6 +13,7 @@ mod flow;
 mod loopback;
 mod manager;
 mod pkce;
+mod sealed_store;
 mod secret_store;
 mod token;
 
@@ -21,6 +22,7 @@ pub use credentials::ClientCredentials;
 pub use endpoints::Endpoints;
 pub use error::{AuthError, Result};
 pub use manager::{AccountStatus, AuthManager, AuthSettings};
+pub use sealed_store::SealedStore;
 pub use secret_store::{KeyringStore, MemoryStore, SecretStore};
 pub use token::AccessToken;
 pub use tokio_util::sync::CancellationToken;
