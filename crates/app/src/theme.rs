@@ -5,7 +5,10 @@ use std::path::PathBuf;
 
 use gpui_kit::component::{Theme as ComponentTheme, ThemeMode};
 use gpui_kit::{App, AppContext as _, BoxShadow, Global, Hsla, point, px};
-use nimbo_config::{AppMeta, Catalog, Config, I18n, Keymap, Palette, Rgba, ShadowLayer, ThemeKind};
+use nimbo_config::{
+    AppMeta, Catalog, Config, FileTypeColors, I18n, Keymap, Palette, Rgba, ShadowLayer, ThemeKind,
+};
+use nimbo_core::FileKind;
 use nimbo_platform::{AppDirs, Os};
 
 use crate::ui::metrics;
@@ -31,10 +34,13 @@ pub struct Colors {
     pub muted: Hsla,
     pub hover: Hsla,
     pub border: Hsla,
+    pub line: Hsla,
     pub text: Hsla,
     pub text2: Hsla,
     pub text3: Hsla,
     pub danger: Hsla,
+    pub success: Hsla,
+    pub overlay: Hsla,
     pub backdrop: Hsla,
     pub accent: Hsla,
     pub accent_text: Hsla,
@@ -42,7 +48,64 @@ pub struct Colors {
     pub accent_soft: Hsla,
     pub close_hover_bg: Hsla,
     pub close_hover_fg: Hsla,
+    pub tags: TagPalette,
     pub shadow: Vec<BoxShadow>,
+}
+
+/// Background and text color of a file-type tag.
+#[derive(Debug, Clone, Copy)]
+pub struct TagColors {
+    pub bg: Hsla,
+    pub fg: Hsla,
+}
+
+impl TagColors {
+    fn new(colors: FileTypeColors) -> Self {
+        Self {
+            bg: hsla(colors.bg),
+            fg: hsla(colors.fg),
+        }
+    }
+}
+
+/// Tag colors per file family; other files use the neutral pair.
+#[derive(Debug, Clone)]
+pub struct TagPalette {
+    archive: TagColors,
+    video: TagColors,
+    audio: TagColors,
+    image: TagColors,
+    doc: TagColors,
+    other: TagColors,
+}
+
+impl TagPalette {
+    fn from_palette(palette: &Palette) -> Self {
+        let types = &palette.file_types;
+        Self {
+            archive: TagColors::new(types.archive),
+            video: TagColors::new(types.video),
+            audio: TagColors::new(types.audio),
+            image: TagColors::new(types.image),
+            doc: TagColors::new(types.doc),
+            other: TagColors {
+                bg: hsla(palette.colors.muted),
+                fg: hsla(palette.colors.text2),
+            },
+        }
+    }
+
+    /// The colors of the tag of a file of `kind`.
+    pub fn of(&self, kind: FileKind) -> TagColors {
+        match kind {
+            FileKind::Archive => self.archive,
+            FileKind::Video => self.video,
+            FileKind::Audio => self.audio,
+            FileKind::Image => self.image,
+            FileKind::Doc => self.doc,
+            FileKind::Folder | FileKind::Other => self.other,
+        }
+    }
 }
 
 impl Colors {
@@ -54,10 +117,13 @@ impl Colors {
             muted: hsla(c.muted),
             hover: hsla(c.hover),
             border: hsla(c.border),
+            line: hsla(c.line),
             text: hsla(c.text),
             text2: hsla(c.text2),
             text3: hsla(c.text3),
             danger: hsla(c.danger),
+            success: hsla(c.success),
+            overlay: hsla(c.overlay),
             backdrop: hsla(c.backdrop),
             accent: hsla(palette.accent),
             accent_text: hsla(palette.accent_text),
@@ -65,6 +131,7 @@ impl Colors {
             accent_soft: hsla(palette.accent_soft),
             close_hover_bg: hsla(palette.window.close_hover_bg),
             close_hover_fg: hsla(palette.window.close_hover_fg),
+            tags: TagPalette::from_palette(palette),
             shadow: palette.shadow.iter().map(box_shadow).collect(),
         }
     }

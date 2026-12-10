@@ -3,19 +3,21 @@
 use anyhow::Result;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Context, Entity, FocusHandle, MouseButton, TitlebarOptions, Window, WindowBounds,
-    WindowDecorations, WindowOptions, div, point, relative, size,
+    App, Bounds, Context, Entity, FocusHandle, MouseButton, NavigationDirection, TitlebarOptions,
+    Window, WindowBounds, WindowDecorations, WindowOptions, div, point, relative, size,
 };
 use nimbo_platform::Os;
 
 use crate::accounts::AccountsModel;
-use crate::actions::{self, Dismiss, FocusSearch, GoBack, GoForward, ToggleDetails};
+use crate::actions::{self, Dismiss, FocusSearch, GoBack, GoForward, Refresh, ToggleDetails};
 use crate::assets::{self, Assets};
 use crate::bootstrap::{self, Bootstrap};
+use crate::drive_model::DriveModel;
 use crate::services::Services;
 use crate::session::Session;
 use crate::state::{Screen, ShellState};
 use crate::theme::{self, Env, EnvExt};
+use crate::transfers_model::TransfersModel;
 use crate::ui::metrics;
 use crate::views::{Content, Header, Sidebar, Welcome, dialog_layer, resize_borders};
 
@@ -39,6 +41,7 @@ fn start(env: Env, cx: &mut App) -> Result<()> {
     let services = Services::new(&env)?;
     cx.set_global(env);
     cx.set_global(services);
+    TransfersModel::install(cx);
     theme::sync_component_theme(cx);
     actions::bind_keys(&keymap, cx);
     cx.on_window_closed(|cx, _| {
@@ -89,6 +92,7 @@ struct Shell {
     content: Entity<Content>,
     welcome: Entity<Welcome>,
     accounts: Entity<AccountsModel>,
+    drive: Entity<DriveModel>,
     _session: Entity<Session>,
     focus: FocusHandle,
 }
@@ -98,17 +102,27 @@ impl Shell {
         let details_open = cx.env().config.layout.details_open;
         let shell = cx.new(|_| ShellState::new(details_open));
         let accounts = cx.new(|_| AccountsModel::default());
-        let session = cx.new(|cx| Session::new(shell.clone(), accounts.clone(), cx));
+        let drive = cx.new(|_| DriveModel::new(shell.clone()));
+        let session = cx.new(|cx| Session::new(shell.clone(), accounts.clone(), drive.clone(), cx));
 
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         cx.observe(&shell, |_, _, cx| cx.notify()).detach();
+        if cx.env().config.sync.sync_on_focus {
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    this.drive.read(cx).sync_now();
+                }
+            })
+            .detach();
+        }
         Self {
-            sidebar: cx.new(|cx| Sidebar::new(shell.clone(), accounts.clone(), cx)),
-            header: cx.new(|cx| Header::new(shell.clone(), window, cx)),
-            content: cx.new(|cx| Content::new(shell.clone(), cx)),
+            sidebar: cx.new(|cx| Sidebar::new(shell.clone(), accounts.clone(), drive.clone(), cx)),
+            header: cx.new(|cx| Header::new(shell.clone(), drive.clone(), window, cx)),
+            content: cx.new(|cx| Content::new(shell.clone(), drive.clone(), cx)),
             welcome: cx.new(|cx| Welcome::new(shell.clone(), accounts.clone(), window, cx)),
             accounts,
+            drive,
             _session: session,
             shell,
             focus,
@@ -124,23 +138,48 @@ impl Render for Shell {
             .key_context("Shell")
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
-                this.shell.update(cx, |shell, cx| {
+                let closed = this.shell.update(cx, |shell, cx| {
                     if shell.dialog().is_some() {
                         shell.close_dialog(cx);
-                    } else {
+                        true
+                    } else if shell.popover().is_some() {
                         shell.close_popovers(cx);
+                        true
+                    } else {
+                        false
                     }
                 });
+                if !closed {
+                    this.drive.update(cx, |drive, cx| {
+                        drive.clear_selection(cx);
+                    });
+                }
+                TransfersModel::global(cx).update(cx, |model, cx| model.dismiss_drag(cx));
             }))
             .on_action(cx.listener(|this, _: &ToggleDetails, _, cx| {
                 this.shell.update(cx, |shell, cx| shell.toggle_details(cx));
             }))
             .on_action(cx.listener(|this, _: &GoBack, _, cx| {
-                this.shell.update(cx, |shell, cx| shell.go_back(cx));
+                this.drive.update(cx, |drive, cx| drive.go_back(cx));
             }))
             .on_action(cx.listener(|this, _: &GoForward, _, cx| {
-                this.shell.update(cx, |shell, cx| shell.go_forward(cx));
+                this.drive.update(cx, |drive, cx| drive.go_forward(cx));
             }))
+            .on_action(cx.listener(|this, _: &Refresh, _, cx| {
+                this.drive.update(cx, |drive, cx| drive.refresh(cx));
+            }))
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, _, cx| {
+                    this.drive.update(cx, |drive, cx| drive.go_back(cx));
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|this, _, _, cx| {
+                    this.drive.update(cx, |drive, cx| drive.go_forward(cx));
+                }),
+            )
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
                 this.header
                     .update(cx, |header, cx| header.focus_search(window, cx));
@@ -148,7 +187,14 @@ impl Render for Shell {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
-                    if !window.default_prevented() {
+                    if window.default_prevented() {
+                        return;
+                    }
+                    // The file list is where the keyboard shortcuts of the content live.
+                    if this.shell.read(cx).screen() == Screen::Ready {
+                        let list = this.content.read(cx).list_focus(cx);
+                        window.focus(&list, cx);
+                    } else {
                         window.focus(&this.focus, cx);
                     }
                 }),

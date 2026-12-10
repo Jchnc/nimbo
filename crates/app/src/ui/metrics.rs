@@ -208,3 +208,84 @@ pub const DIALOG_WIDTH: Pixels = px(420.);
 pub const DIALOG_PADDING: Pixels = px(20.);
 pub const DIALOG_GAP: Pixels = px(10.);
 pub const DIALOG_ACTIONS_MARGIN_TOP: Pixels = px(8.);
+
+// Transfers popover
+pub const TRANSFERS_TOP: Pixels = px(12.);
+pub const TRANSFERS_RIGHT: Pixels = px(12.);
+pub const TRANSFERS_WIDTH: Pixels = px(350.);
+pub const TRANSFERS_HEADER_HEIGHT: Pixels = px(44.);
+pub const TRANSFERS_HEADER_PADDING_LEFT: Pixels = px(14.);
+pub const TRANSFERS_HEADER_PADDING_RIGHT: Pixels = px(6.);
+pub const TRANSFERS_HEADER_GAP: Pixels = px(8.);
+pub const TRANSFERS_CLOSE_SIZE: Pixels = px(28.);
+pub const TRANSFERS_LIST_MAX_HEIGHT: Pixels = px(260.);
+pub const TRANSFERS_LIST_PADDING_Y: Pixels = px(4.);
+pub const TRANSFERS_EMPTY_PADDING: Pixels = px(20.);
+pub const TRANSFER_PADDING_Y: Pixels = px(10.);
+pub const TRANSFER_PADDING_LEFT: Pixels = px(14.);
+pub const TRANSFER_PADDING_RIGHT: Pixels = px(8.);
+pub const TRANSFER_GAP: Pixels = px(6.);
+pub const TRANSFER_ROW_GAP: Pixels = px(8.);
+pub const TRANSFER_STATUS_GAP: Pixels = px(4.);
+pub const TRANSFER_ACTION_SIZE: Pixels = px(26.);
+pub const TRANSFER_BAR_HEIGHT: Pixels = px(4.);
+/// Duration of a progress bar's move to its new value.
+pub const TRANSFER_BAR_ANIMATION: std::time::Duration = std::time::Duration::from_millis(400);
+pub const ICON_SIZE_TRANSFER_CLOSE: Pixels = px(14.);
+pub const ICON_SIZE_TRANSFER_MEDIA: Pixels = px(12.);
+pub const ICON_SIZE_TRANSFER_STATE: Pixels = px(14.);
+pub const ICON_SIZE_TRANSFER_DONE: Pixels = px(15.);
+pub const ICON_STROKE_TRANSFER: f32 = 2.;
+
+// Drop overlay
+pub const DROP_INSET: Pixels = px(10.);
+pub const DROP_BORDER: Pixels = px(2.);
+pub const DROP_RADIUS: Pixels = px(10.);
+pub const DROP_GAP: Pixels = px(10.);
+pub const DROP_ICON_BOX: Pixels = px(56.);
+pub const ICON_SIZE_DROP: Pixels = px(26.);
+pub const DROP_TEXT_MAX_WIDTH: Pixels = px(340.);
+pub const DROP_BUTTON_MARGIN_TOP: Pixels = px(6.);
+
+// File table
+pub const TABLE_ROW_HEIGHT: Pixels = px(40.);
+/// Space kept free under the last row so the floating selection bar never
+/// covers one; applied as blank rows because the list scrolls whole rows.
+pub const TABLE_PADDING_BOTTOM: Pixels = px(96.);
+pub const ROW_NAME_GAP: Pixels = px(12.);
+pub const ICON_SIZE_CHECKBOX: Pixels = px(11.);
+pub const FOLDER_GLYPH_WIDTH: Pixels = px(28.);
+pub const FOLDER_GLYPH_HEIGHT: Pixels = px(20.);
+pub const ICON_STROKE_ROW_FOLDER: f32 = 1.6;
+pub const TAG_WIDTH: Pixels = px(28.);
+pub const TAG_HEIGHT: Pixels = px(20.);
+pub const TAG_RADIUS: Pixels = px(5.);
+pub const TAG_FONT_SIZE: Pixels = px(8.5);
+pub const TAG_LARGE_WIDTH: Pixels = px(66.);
+pub const TAG_LARGE_HEIGHT: Pixels = px(46.);
+pub const TAG_LARGE_RADIUS: Pixels = px(9.);
+pub const TAG_LARGE_FONT_SIZE: Pixels = px(14.);
+pub const NO_RESULTS_PADDING_Y: Pixels = px(56.);
+/// Rows of the loading skeleton.
+pub const SKELETON_ROWS: usize = 8;
+pub const SKELETON_TAG_BAR_WIDTH: Pixels = px(28.);
+pub const SKELETON_BAR_HEIGHT: Pixels = px(10.);
+pub const SKELETON_BAR_RADIUS: Pixels = px(5.);
+/// Widths of the skeleton's name bar, as a share of the column, cycled by row.
+pub const SKELETON_NAME_WIDTHS: [f32; 4] = [0.55, 0.7, 0.45, 0.62];
+pub const SKELETON_FIELD_SHARE: f32 = 0.6;
+pub const SKELETON_PULSE: std::time::Duration = std::time::Duration::from_millis(1600);
+pub const SKELETON_PULSE_MIN: f32 = 0.45;
+pub const SKELETON_PULSE_MAX: f32 = 1.0;
+
+// Toast
+pub const TOAST_LEFT: Pixels = px(18.);
+pub const TOAST_BOTTOM: Pixels = px(18.);
+pub const TOAST_PADDING_LEFT: Pixels = px(14.);
+pub const TOAST_PADDING_RIGHT: Pixels = px(8.);
+pub const TOAST_PADDING_Y: Pixels = px(8.);
+pub const TOAST_GAP: Pixels = px(10.);
+pub const TOAST_RADIUS: Pixels = px(10.);
+pub const TOAST_MAX_WIDTH: Pixels = px(440.);
+pub const ICON_SIZE_TOAST: Pixels = px(16.);
+pub const ICON_SIZE_DETAILS_MULTI: Pixels = px(34.);

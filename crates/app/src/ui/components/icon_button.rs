@@ -1,6 +1,6 @@
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, ElementId, MouseButton, MouseDownEvent, Pixels, Window, div,
+    AnyElement, App, ClickEvent, ElementId, MouseButton, MouseDownEvent, Pixels, Window, div, px,
 };
 
 use super::{ClickHandler, Icon, PressHandler};
@@ -17,6 +17,9 @@ pub struct IconButton {
     bordered: bool,
     selected: bool,
     dimmed: bool,
+    side: Option<Pixels>,
+    icon_size: Option<Pixels>,
+    filled: bool,
     on_click: Option<ClickHandler>,
     on_press: Option<PressHandler>,
     children: Vec<AnyElement>,
@@ -31,6 +34,9 @@ impl IconButton {
             bordered: false,
             selected: false,
             dimmed: false,
+            side: None,
+            icon_size: None,
+            filled: false,
             on_click: None,
             on_press: None,
             children: Vec::new(),
@@ -60,6 +66,24 @@ impl IconButton {
         self
     }
 
+    /// Overrides the button's side length, for denser rows such as transfers.
+    pub fn side(mut self, side: Pixels) -> Self {
+        self.side = Some(side);
+        self
+    }
+
+    /// Overrides the glyph size.
+    pub fn icon_size(mut self, size: Pixels) -> Self {
+        self.icon_size = Some(size);
+        self
+    }
+
+    /// Draws the glyph filled instead of outlined.
+    pub fn filled(mut self) -> Self {
+        self.filled = true;
+        self
+    }
+
     pub fn on_click(
         mut self,
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -79,7 +103,9 @@ impl IconButton {
     }
 
     fn size(&self) -> Pixels {
-        if self.bordered {
+        if let Some(side) = self.side {
+            side
+        } else if self.bordered {
             metrics::NEW_FOLDER_BUTTON_SIZE
         } else {
             metrics::ICON_BUTTON_SIZE
@@ -107,6 +133,13 @@ impl RenderOnce for IconButton {
             self.selected,
         );
         let (handler, press) = (self.on_click, self.on_press);
+        let mut icon = Icon::new(self.icon).stroke(self.stroke);
+        if let Some(size) = self.icon_size {
+            icon = icon.size(size);
+        }
+        if self.filled {
+            icon = icon.filled();
+        }
         div()
             .id(self.id)
             .relative()
@@ -116,7 +149,11 @@ impl RenderOnce for IconButton {
             .justify_center()
             .h(size)
             .min_w(size)
-            .px(metrics::ICON_BUTTON_PADDING_X)
+            .px(if self.side.is_some() {
+                px(0.)
+            } else {
+                metrics::ICON_BUTTON_PADDING_X
+            })
             .rounded(radius)
             .text_color(colors.text2)
             .cursor_pointer()
@@ -138,7 +175,7 @@ impl RenderOnce for IconButton {
             .when(self.dimmed, |button| {
                 button.opacity(metrics::DISABLED_OPACITY)
             })
-            .child(Icon::new(self.icon).stroke(self.stroke))
+            .child(icon)
             .children(self.children)
             .when_some(press, |button, press| {
                 button.on_mouse_down(MouseButton::Left, move |event, window, cx| {

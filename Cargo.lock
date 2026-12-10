@@ -4564,12 +4564,18 @@ name = "nimbo"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "futures",
  "gpui-kit",
+ "jiff 0.2.46",
  "nimbo-auth",
+ "nimbo-cache",
  "nimbo-config",
  "nimbo-core",
+ "nimbo-drive-api",
  "nimbo-platform",
+ "nimbo-transfer",
  "reqwest",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
  "tracing-appender",

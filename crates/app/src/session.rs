@@ -2,48 +2,88 @@
 //! saved accounts at startup and performs sign-in, switch and sign-out.
 //! All network, keychain and disk work runs on the services runtime.
 
-use gpui_kit::{Context, Entity, Subscription};
-use nimbo_auth::{Account as AuthAccount, AuthError, AuthManager, CancellationToken};
-use nimbo_core::AccountId;
+use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::Duration;
 
+use gpui_kit::{Context, Entity, Subscription, Task};
+use nimbo_auth::{Account as AuthAccount, AuthError, AuthManager, CancellationToken};
+use nimbo_core::AccountId;
+use tokio::sync::mpsc;
+
+use crate::account_services::{AccountServices, ActiveAccount, OpenError, OpenParams, Source};
 use crate::accounts::{Account, AccountCommand, AccountsModel};
-use crate::placeholder;
+use crate::drive_model::DriveModel;
 use crate::services::Services;
 use crate::state::{Dialog, Screen, ShellState, SignInFailure};
 use crate::theme::EnvExt;
+use crate::transfers_model::TransfersModel;
 
 pub struct Session {
     shell: Entity<ShellState>,
     accounts: Entity<AccountsModel>,
+    drive: Entity<DriveModel>,
     auth: Option<AuthManager>,
     /// Cancels the sign-in that waits for the browser, if any.
     sign_in: Option<CancellationToken>,
+    /// The account whose services are open or being opened.
+    current: Option<AccountId>,
+    /// Bumped whenever services are opened or torn down; a finished opening
+    /// for an older value is dropped.
+    opening: u64,
+    /// Accounts the user was already told have an expired session.
+    notified_expired: HashSet<AccountId>,
+    /// Lets the token adapters of the services report an expired session.
+    expired_tx: mpsc::UnboundedSender<AccountId>,
     _commands: Subscription,
+    _expired: Task<()>,
 }
 
 impl Session {
     pub fn new(
         shell: Entity<ShellState>,
         accounts: Entity<AccountsModel>,
+        drive: Entity<DriveModel>,
         cx: &mut Context<Self>,
     ) -> Self {
         let auth = cx.global::<Services>().auth().cloned();
         let commands = cx.subscribe(&accounts, |this, _, command: &AccountCommand, cx| {
             this.handle(command, cx);
         });
+        let (expired_tx, mut expired_rx) = mpsc::unbounded_channel();
+        let expired = cx.spawn(async move |this, cx| {
+            while let Some(id) = expired_rx.recv().await {
+                if this
+                    .update(cx, |this, cx| this.session_expired(&id, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
         let mut session = Self {
             shell,
             accounts,
+            drive,
             auth,
             sign_in: None,
+            current: None,
+            opening: 0,
+            notified_expired: HashSet::new(),
+            expired_tx,
             _commands: commands,
+            _expired: expired,
         };
         session.start(cx);
         session
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {
+        #[cfg(debug_assertions)]
+        if let Some(path) = crate::dev_fixture::db_path() {
+            self.start_fixture(path, cx);
+            return;
+        }
         if self.auth.is_none() {
             self.shell.update(cx, |shell, cx| {
                 shell.set_screen(Screen::MissingCredentials, cx)
@@ -76,42 +116,131 @@ impl Session {
             .update(cx, |model, cx| model.set(accounts, active, cx));
     }
 
-    /// Shows the active account's workspace, or the welcome screen when no
-    /// account is signed in, and checks the account's session.
+    /// Shows the active account's content, or the welcome screen when no
+    /// account is signed in. Opening the services of an account that is
+    /// already open is skipped.
     fn show_active(&mut self, cx: &mut Context<Self>) {
         let active = self.accounts.read(cx).active_id().cloned();
-        self.shell.update(cx, |shell, cx| match &active {
-            Some(_) => {
-                shell.load_workspace(placeholder::workspace(), cx);
-                shell.set_screen(Screen::Ready, cx);
-            }
-            None => shell.set_screen(Screen::Welcome, cx),
+        self.shell.update(cx, |shell, cx| {
+            let screen = if active.is_some() {
+                Screen::Ready
+            } else {
+                Screen::Welcome
+            };
+            shell.set_screen(screen, cx);
         });
+        if self.current == active {
+            return;
+        }
+        self.teardown(cx);
         if let Some(id) = active {
-            self.check_session(id, cx);
+            self.activate(id, cx);
         }
     }
 
-    /// Asks for a token so a revoked or expired session is noticed now rather
-    /// than on the first Drive request.
-    fn check_session(&mut self, id: AccountId, cx: &mut Context<Self>) {
+    /// Closes the services of the current account and empties the content.
+    /// Dropping the last handles stops the account's sync.
+    fn teardown(&mut self, cx: &mut Context<Self>) {
+        self.opening += 1;
+        self.current = None;
+        if cx.has_global::<ActiveAccount>() {
+            let closed = cx.remove_global::<ActiveAccount>();
+            tracing::debug!(account = %closed.services.id(), "closing the account services");
+        }
+        TransfersModel::global(cx).update(cx, |transfers, cx| transfers.detach(cx));
+        self.drive.update(cx, |drive, cx| drive.detach(cx));
+    }
+
+    /// Starts the services of a signed-in account on the runtime.
+    fn activate(&mut self, id: AccountId, cx: &mut Context<Self>) {
         let Some(auth) = self.auth.clone() else {
             return;
         };
-        let account = id.clone();
-        let result = cx
-            .global::<Services>()
-            .spawn(async move { auth.access_token(&account).await.map(|_| ()) });
+        let env = cx.env();
+        let params = OpenParams {
+            cache_path: env.dirs.account_dir(id.as_str()).join("cache.db"),
+            config: env.config.clone(),
+            user_agent: format!("{}/{}", env.meta.name, env!("CARGO_PKG_VERSION")),
+            source: Source::Live {
+                auth,
+                expired: self.expired_tx.clone(),
+            },
+            account: id.clone(),
+        };
+        self.current = Some(id);
+        self.open_services(params, cx);
+    }
+
+    fn open_services(&mut self, params: OpenParams, cx: &mut Context<Self>) {
+        let ticket = self.opening;
+        let opened = cx.global::<Services>().spawn(AccountServices::open(params));
         cx.spawn(async move |this, cx| {
-            let Ok(result) = result.await else { return };
-            this.update(cx, |this, cx| match result {
-                Err(AuthError::SessionExpired { .. }) => this.show_expired(&id, cx),
-                Err(error) => tracing::warn!(%error, "could not verify the session"),
-                Ok(()) => {}
-            })
-            .ok();
+            let Ok(result) = opened.await else { return };
+            this.update(cx, |this, cx| this.opened(ticket, result, cx))
+                .ok();
         })
         .detach();
+    }
+
+    fn opened(
+        &mut self,
+        ticket: u64,
+        result: Result<AccountServices, OpenError>,
+        cx: &mut Context<Self>,
+    ) {
+        // The user switched or signed out while the services were starting.
+        if ticket != self.opening {
+            return;
+        }
+        match result {
+            Ok(services) => {
+                let services = Arc::new(services);
+                cx.set_global(ActiveAccount {
+                    services: services.clone(),
+                });
+                let transfers = services.transfers().clone();
+                TransfersModel::global(cx).update(cx, |model, cx| model.attach(transfers, cx));
+                self.drive
+                    .update(cx, |drive, cx| drive.attach(services, cx));
+            }
+            Err(error) => {
+                tracing::error!(%error, "could not open the account");
+                self.drive
+                    .update(cx, |drive, cx| drive.open_failed(error.to_string(), cx));
+            }
+        }
+    }
+
+    /// Opens the cache at `path` as a signed-in account, for development.
+    #[cfg(debug_assertions)]
+    fn start_fixture(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
+        let account = crate::dev_fixture::account();
+        let id = account.id.clone();
+        self.accounts.update(cx, |model, cx| {
+            model.set(vec![account], Some(id.clone()), cx)
+        });
+        self.shell
+            .update(cx, |shell, cx| shell.set_screen(Screen::Ready, cx));
+        let env = cx.env();
+        let params = OpenParams {
+            cache_path: path,
+            config: env.config.clone(),
+            user_agent: env.meta.name.clone(),
+            source: Source::Fixture {
+                quota: Some(crate::dev_fixture::quota()),
+            },
+            account: id.clone(),
+        };
+        self.current = Some(id);
+        self.open_services(params, cx);
+    }
+
+    /// An account's session was rejected. Tells the user once per account
+    /// until they sign in again.
+    fn session_expired(&mut self, id: &AccountId, cx: &mut Context<Self>) {
+        if self.notified_expired.insert(id.clone()) {
+            self.show_expired(id, cx);
+        }
     }
 
     fn show_expired(&mut self, id: &AccountId, cx: &mut Context<Self>) {
@@ -207,6 +336,7 @@ impl Session {
 
     fn signed_in(&mut self, cx: &mut Context<Self>) {
         tracing::info!("signed in");
+        self.notified_expired.clear();
         self.sync_accounts(cx);
         self.show_active(cx);
     }

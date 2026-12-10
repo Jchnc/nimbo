@@ -18,10 +18,16 @@ nimbo-config.workspace = true
 nimbo-core.workspace = true
 nimbo-platform.workspace = true
 nimbo-auth.workspace = true
+nimbo-transfer.workspace = true
+nimbo-cache.workspace = true
+nimbo-drive-api.workspace = true
 gpui-kit.workspace = true
 anyhow.workspace = true
+futures.workspace = true
+jiff.workspace = true
 reqwest = { workspace = true, features = ["rustls", "http2"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
+thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 tracing-appender.workspace = true

@@ -7,7 +7,17 @@ use nimbo_config::Keymap;
 
 actions!(
     nimbo,
-    [FocusSearch, ToggleDetails, GoBack, GoForward, Dismiss]
+    [
+        FocusSearch,
+        ToggleDetails,
+        GoBack,
+        GoForward,
+        Dismiss,
+        Refresh,
+        SelectAll,
+        OpenItem,
+        GoUp
+    ]
 );
 
 /// Registers every binding of `keymap` that has an implemented action.
@@ -55,6 +65,10 @@ fn action_named(name: &str) -> Option<Box<dyn Action>> {
         "go_back" => Box::new(GoBack),
         "go_forward" => Box::new(GoForward),
         "dismiss" => Box::new(Dismiss),
+        "refresh" => Box::new(Refresh),
+        "select_all" => Box::new(SelectAll),
+        "open" => Box::new(OpenItem),
+        "go_up" => Box::new(GoUp),
         _ => return None,
     })
 }
