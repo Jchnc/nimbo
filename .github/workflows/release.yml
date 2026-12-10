@@ -11,6 +11,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUST_TOOLCHAIN: 1.100.1
+  WIX_VERSION: 5.0.2
 
 jobs:
   windows-x64:
@@ -24,16 +25,35 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build
-        run: cargo build --release --locked -p nimbo
+      # The updater compares the release tag with the version built into the
+      # app; a mismatch would make installed copies update in a loop.
+      - name: Check the tag matches the workspace version
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).packages |
+            Where-Object name -eq 'nimbo' | Select-Object -ExpandProperty version
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            throw "Tag ${{ github.ref_name }} does not match the workspace version $version"
+          }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install WiX Toolset
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version $env:WIX_VERSION
+          wix extension add -g "WixToolset.UI.wixext/$env:WIX_VERSION"
+
+      # Builds the release binary and the installer, with its SHA-256 file.
+      - name: Build installer
+        run: cargo xtask msi
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
 
-      - name: Package
+      - name: Package portable zip
         shell: pwsh
         run: |
-          $name = "nimbo-${{ github.ref_name }}-windows-x64"
+          $name = "nimbo-$env:VERSION-windows-x64"
           New-Item -ItemType Directory -Path $name | Out-Null
           Copy-Item target/release/nimbo.exe $name/
           Copy-Item LICENSE $name/
@@ -43,5 +63,8 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: nimbo-${{ github.ref_name }}-windows-x64.zip
+          files: |
+            nimbo-${{ env.VERSION }}-windows-x64.zip
+            target/dist/nimbo-${{ env.VERSION }}-windows-x64.msi
+            target/dist/nimbo-${{ env.VERSION }}-windows-x64.msi.sha256
           generate_release_notes: true
