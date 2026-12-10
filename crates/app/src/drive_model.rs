@@ -337,6 +337,16 @@ impl DriveModel {
         self.toast_timer = None;
     }
 
+    /// Forgets what the window said about names outside the list: the notice
+    /// of the last action and a rename in progress. Called when the account
+    /// locks, so none of it is there when it opens again.
+    pub fn forget_transient(&mut self, cx: &mut Context<Self>) {
+        self.toast = None;
+        self.toast_timer = None;
+        self.renaming = None;
+        cx.notify();
+    }
+
     // --- What is shown -----------------------------------------------------
 
     pub fn view(&self) -> &View {

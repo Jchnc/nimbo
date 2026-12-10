@@ -44,6 +44,7 @@ use super::service::{
 };
 use crate::accounts::AccountsModel;
 use crate::services::Services;
+use crate::state::{Dialog, ShellState};
 use crate::state_store::StateStore;
 use crate::theme::EnvExt;
 
@@ -383,7 +384,8 @@ impl LockModel {
                 self.entries.insert(id.clone(), Entry::new(Phase::Unknown));
                 self.load_status(id, cx);
             } else {
-                self.entries.insert(id, Entry::new(Phase::Disabled));
+                self.entries.insert(id.clone(), Entry::new(Phase::Disabled));
+                cx.emit(LockEvent::Changed(id));
             }
         }
         if active != self.last_active {
@@ -465,12 +467,23 @@ impl LockModel {
 
     // ---- locking ----
 
-    /// Locks the account on screen. Returns whether it locked.
-    pub fn lock_active(&mut self, cx: &mut Context<Self>) -> bool {
+    /// Locks the account on screen, or opens its security settings when it
+    /// has no lock yet, which is where the user can switch it on.
+    pub fn lock_now(&mut self, shell: &Entity<ShellState>, cx: &mut Context<Self>) {
         let Some(id) = self.accounts.read(cx).active_id().cloned() else {
-            return false;
+            return;
         };
-        self.lock(&id, cx)
+        match self.phase(&id) {
+            Phase::Unlocked => {
+                self.lock(&id, cx);
+            }
+            Phase::Disabled if self.available() => {
+                shell.update(cx, |shell, cx| {
+                    shell.show_dialog(Dialog::Security { account: id }, cx);
+                });
+            }
+            Phase::Unknown | Phase::Disabled | Phase::Locked => {}
+        }
     }
 
     /// Locks every account that has App Lock on and is open.

@@ -131,6 +131,17 @@ pub fn check_new_password(
     Ok(())
 }
 
+/// `base` with `current` added in its place when it is not one of them, so a
+/// value chosen elsewhere (the config file) still shows as selected.
+pub fn choices_with(current: u32, base: &[u32]) -> Vec<u32> {
+    let mut choices = base.to_vec();
+    if !choices.contains(&current) {
+        choices.push(current);
+        choices.sort_unstable();
+    }
+    choices
+}
+
 /// How long an account may sit without input before it locks.
 pub fn idle_limit(minutes: u32) -> Duration {
     Duration::from_secs(u64::from(minutes) * SECONDS_PER_MINUTE)
@@ -237,6 +248,12 @@ mod tests {
         assert_eq!(format_wait(Duration::from_secs(60)), "1:00");
         assert_eq!(format_wait(Duration::from_secs(3723)), "1:02:03");
         assert_eq!(format_wait(Duration::ZERO), "0:00");
+    }
+
+    #[test]
+    fn a_value_from_outside_the_list_joins_it_in_order() {
+        assert_eq!(choices_with(15, &[1, 5, 15]), [1, 5, 15]);
+        assert_eq!(choices_with(7, &[1, 5, 15]), [1, 5, 7, 15]);
     }
 
     #[test]

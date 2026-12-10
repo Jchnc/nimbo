@@ -138,7 +138,9 @@ pub enum LockError {
     /// the account, the prompt failed).
     #[error("biometrics are not available")]
     BiometricUnavailable,
-    /// Anything else. The text is for the log, not for the user.
+    /// Anything else. The text is for the log, not for the user. Only the real
+    /// backend raises it.
+    #[allow(dead_code)]
     #[error("{0}")]
     Other(String),
 }

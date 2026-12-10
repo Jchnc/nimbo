@@ -4,7 +4,7 @@
 
 use gpui_kit::{Context, Pixels, Point};
 use nimbo_config::ViewMode;
-use nimbo_core::{FileId, View};
+use nimbo_core::{AccountId, FileId, View};
 
 use crate::state_store::StateStore;
 
@@ -93,6 +93,16 @@ pub enum Dialog {
     ConfirmEmptyTrash,
     /// Searches folders and commands from the keyboard.
     CommandPalette,
+    /// The App Lock settings of one account.
+    Security {
+        account: AccountId,
+    },
+    /// Offers to protect a freshly signed-in account with App Lock.
+    ProtectOffer {
+        account: AccountId,
+    },
+    /// Says the local data of an account was wiped and it must sign in again.
+    LockWiped,
     /// Confirms moving `ids` to the trash from the free-up-space view; `name`
     /// is the first one's name and `bytes` what they all take.
     ConfirmTrash {
