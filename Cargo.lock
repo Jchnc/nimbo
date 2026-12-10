@@ -4561,7 +4561,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nimbo"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "gpui-kit",
@@ -4578,7 +4578,7 @@ dependencies = [
 
 [[package]]
 name = "nimbo-auth"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "keyring",
@@ -4600,7 +4600,7 @@ dependencies = [
 
 [[package]]
 name = "nimbo-cache"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "futures",
  "jiff 0.2.46",
@@ -4620,7 +4620,7 @@ dependencies = [
 
 [[package]]
 name = "nimbo-config"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "tempfile",
@@ -4631,7 +4631,7 @@ dependencies = [
 
 [[package]]
 name = "nimbo-core"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -4640,7 +4640,7 @@ dependencies = [
 
 [[package]]
 name = "nimbo-drive-api"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "futures",
  "jiff 0.2.46",
@@ -4659,7 +4659,7 @@ dependencies = [
 
 [[package]]
 name = "nimbo-platform"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "directories",
  "open",
@@ -4669,7 +4669,7 @@ dependencies = [
 
 [[package]]
 name = "nimbo-transfer"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "bytes",
  "futures",
