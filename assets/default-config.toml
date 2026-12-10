@@ -53,3 +53,12 @@ drawing = "png"
 # [oauth]
 # client_id = ""
 # client_secret = ""
+
+[drag_out]                  # dragging files out of the window into Explorer or the desktop
+enabled = true
+max_files = 2000            # most files one drag may carry, counting those inside folders
+plan_timeout_s = 30         # how long the drop target waits for the list of files of a drag
+
+[cleanup]                   # the "Free up space" view
+largest_limit = 200         # largest files listed
+duplicate_groups_limit = 200 # duplicate groups listed, biggest reclaimable size first
