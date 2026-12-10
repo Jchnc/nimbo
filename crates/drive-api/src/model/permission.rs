@@ -79,4 +79,32 @@ pub struct Permission {
     pub kind: String,
     pub role: String,
     pub email_address: Option<String>,
+    pub display_name: Option<String>,
+}
+
+impl Permission {
+    /// The role when it is one this client can grant (owners and
+    /// organizers are `None`).
+    pub fn granted_role(&self) -> Option<Role> {
+        match self.role.as_str() {
+            "reader" => Some(Role::Reader),
+            "commenter" => Some(Role::Commenter),
+            "writer" => Some(Role::Writer),
+            _ => None,
+        }
+    }
+
+    /// Whether this is the "anyone with the link" permission.
+    pub fn is_anyone(&self) -> bool {
+        self.kind == "anyone"
+    }
+}
+
+/// One page of `permissions.list`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PermissionPage {
+    #[serde(default)]
+    pub permissions: Vec<Permission>,
+    pub next_page_token: Option<String>,
 }
