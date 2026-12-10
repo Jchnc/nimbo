@@ -27,6 +27,10 @@ retry_base_ms = 500
 retry_max_ms = 30000
 default_download_dir = ""   # empty = the OS Downloads folder
 
+[auth]
+sign_in_timeout_s = 300     # how long to wait for the browser sign-in
+token_expiry_margin_s = 60  # refresh access tokens this long before they expire
+
 [export]                    # export format for native Google files
 document = "docx"
 spreadsheet = "xlsx"

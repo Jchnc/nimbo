@@ -14,8 +14,17 @@ name = "nimbo"
 path = "src/main.rs"
 
 [dependencies]
+nimbo-config.workspace = true
+nimbo-core.workspace = true
+nimbo-platform.workspace = true
+nimbo-auth.workspace = true
 gpui-kit.workspace = true
 anyhow.workspace = true
+reqwest = { workspace = true, features = ["rustls", "http2"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-appender.workspace = true
 
 [lints]
 workspace = true

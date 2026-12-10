@@ -1,0 +1,181 @@
+//! The application: window creation and the root view.
+
+use anyhow::Result;
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    App, Bounds, Context, Entity, FocusHandle, MouseButton, TitlebarOptions, Window, WindowBounds,
+    WindowDecorations, WindowOptions, div, point, relative, size,
+};
+use nimbo_platform::Os;
+
+use crate::accounts::AccountsModel;
+use crate::actions::{self, Dismiss, FocusSearch, GoBack, GoForward, ToggleDetails};
+use crate::assets::{self, Assets};
+use crate::bootstrap::{self, Bootstrap};
+use crate::services::Services;
+use crate::session::Session;
+use crate::state::{Screen, ShellState};
+use crate::theme::{self, Env, EnvExt};
+use crate::ui::metrics;
+use crate::views::{Content, Header, Sidebar, Welcome, dialog_layer, resize_borders};
+
+/// Starts the application and blocks until the last window closes.
+pub fn run() -> Result<()> {
+    let Bootstrap { env, log_guard } = bootstrap::load()?;
+    gpui_kit::application().with_assets(Assets).run(move |cx| {
+        if let Err(error) = start(env, cx) {
+            tracing::error!(%error, "startup failed");
+            cx.quit();
+        }
+    });
+    drop(log_guard);
+    Ok(())
+}
+
+fn start(env: Env, cx: &mut App) -> Result<()> {
+    gpui_kit::init(cx);
+    assets::register_fonts(cx)?;
+    let keymap = env.keymap.clone();
+    let services = Services::new(&env)?;
+    cx.set_global(env);
+    cx.set_global(services);
+    theme::sync_component_theme(cx);
+    actions::bind_keys(&keymap, cx);
+    cx.on_window_closed(|cx, _| {
+        if cx.windows().is_empty() {
+            cx.quit();
+        }
+    })
+    .detach();
+    gpui_kit::open_window(window_options(cx), cx, |window, cx| {
+        cx.new(|cx| Shell::new(window, cx))
+    })
+    .detach_and_log_err(cx);
+    cx.activate(true);
+    Ok(())
+}
+
+fn window_options(cx: &App) -> WindowOptions {
+    let env = cx.env();
+    let bounds = Bounds::centered(
+        None,
+        size(metrics::WINDOW_WIDTH, metrics::WINDOW_HEIGHT),
+        cx,
+    );
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        titlebar: Some(TitlebarOptions {
+            title: Some(env.meta.name.clone().into()),
+            appears_transparent: true,
+            traffic_light_position: Some(point(
+                metrics::TRAFFIC_LIGHTS_X,
+                metrics::TRAFFIC_LIGHTS_Y,
+            )),
+        }),
+        window_min_size: Some(size(metrics::WINDOW_MIN_WIDTH, metrics::WINDOW_MIN_HEIGHT)),
+        window_decorations: (env.os == Os::Linux).then_some(WindowDecorations::Client),
+        app_id: Some(env.meta.id.clone()),
+        app_owns_titlebar_drag: env.os == Os::MacOs,
+        ..WindowOptions::default()
+    }
+}
+
+/// The root view: the file manager once an account is active, the welcome
+/// screen otherwise, plus the app-wide key bindings.
+struct Shell {
+    shell: Entity<ShellState>,
+    sidebar: Entity<Sidebar>,
+    header: Entity<Header>,
+    content: Entity<Content>,
+    welcome: Entity<Welcome>,
+    accounts: Entity<AccountsModel>,
+    _session: Entity<Session>,
+    focus: FocusHandle,
+}
+
+impl Shell {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let details_open = cx.env().config.layout.details_open;
+        let shell = cx.new(|_| ShellState::new(details_open));
+        let accounts = cx.new(|_| AccountsModel::default());
+        let session = cx.new(|cx| Session::new(shell.clone(), accounts.clone(), cx));
+
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        cx.observe(&shell, |_, _, cx| cx.notify()).detach();
+        Self {
+            sidebar: cx.new(|cx| Sidebar::new(shell.clone(), accounts.clone(), cx)),
+            header: cx.new(|cx| Header::new(shell.clone(), window, cx)),
+            content: cx.new(|cx| Content::new(shell.clone(), cx)),
+            welcome: cx.new(|cx| Welcome::new(shell.clone(), accounts.clone(), window, cx)),
+            accounts,
+            _session: session,
+            shell,
+            focus,
+        }
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = cx.env().colors();
+        let ready = self.shell.read(cx).screen() == Screen::Ready;
+        div()
+            .key_context("Shell")
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
+                this.shell.update(cx, |shell, cx| {
+                    if shell.dialog().is_some() {
+                        shell.close_dialog(cx);
+                    } else {
+                        shell.close_popovers(cx);
+                    }
+                });
+            }))
+            .on_action(cx.listener(|this, _: &ToggleDetails, _, cx| {
+                this.shell.update(cx, |shell, cx| shell.toggle_details(cx));
+            }))
+            .on_action(cx.listener(|this, _: &GoBack, _, cx| {
+                this.shell.update(cx, |shell, cx| shell.go_back(cx));
+            }))
+            .on_action(cx.listener(|this, _: &GoForward, _, cx| {
+                this.shell.update(cx, |shell, cx| shell.go_forward(cx));
+            }))
+            .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
+                this.header
+                    .update(cx, |header, cx| header.focus_search(window, cx));
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    if !window.default_prevented() {
+                        window.focus(&this.focus, cx);
+                    }
+                }),
+            )
+            .relative()
+            .size_full()
+            .bg(colors.bg)
+            .text_color(colors.text)
+            .font_family(metrics::FONT_UI)
+            .text_size(metrics::FONT_SIZE_BASE)
+            .line_height(relative(metrics::LINE_HEIGHT))
+            .map(|root| {
+                if ready {
+                    root.flex().child(self.sidebar.clone()).child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(self.header.clone())
+                            .child(self.content.clone()),
+                    )
+                } else {
+                    root.child(self.welcome.clone())
+                }
+            })
+            .children(dialog_layer(&self.shell, &self.accounts, cx))
+            .children(resize_borders())
+    }
+}

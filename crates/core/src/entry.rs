@@ -19,8 +19,16 @@ pub struct FileEntry {
     pub starred: bool,
     pub trashed: bool,
     pub shared: bool,
+    /// Whether the signed-in user owns the file.
+    pub owned_by_me: bool,
     /// Target of a Drive shortcut, if this entry is one.
     pub shortcut_target_id: Option<FileId>,
+    /// MIME type of the shortcut target, as reported by Drive.
+    pub shortcut_target_mime: Option<String>,
+    /// Short-lived URL of a server-generated thumbnail.
+    pub thumbnail_link: Option<String>,
+    /// URL that opens the file in the browser.
+    pub web_view_link: Option<String>,
     pub kind: FileKind,
 }
 
@@ -49,7 +57,11 @@ impl FileEntry {
             starred: false,
             trashed: false,
             shared: false,
+            owned_by_me: false,
             shortcut_target_id: None,
+            shortcut_target_mime: None,
+            thumbnail_link: None,
+            web_view_link: None,
             kind,
         }
     }

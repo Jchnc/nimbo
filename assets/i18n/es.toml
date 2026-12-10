@@ -172,6 +172,7 @@ files_size = "Tamaño de archivos"
 folders = "Carpetas"
 files = "Archivos"
 owner_me = "Yo"
+view = "Vista"
 
 [transfers]
 title = "Transferencias"
@@ -269,4 +270,11 @@ open_readme = "Abrir configuración"
 [dialog.session_expired]
 title = "Sesión expirada"
 text = "La sesión de {email} ha expirado. Vuelve a iniciar sesión para continuar."
-sign_in = "Iniciar sesión"
+sign_in = "Volver a iniciar sesión"
+
+[dialog.sign_in_failed]
+title = "No se pudo iniciar sesión"
+denied = "Se rechazó el acceso en la pantalla de consentimiento de Google."
+timed_out = "El inicio de sesión tardó demasiado. Inténtalo de nuevo."
+generic = "Ocurrió un error al iniciar sesión. Inténtalo de nuevo."
+close = "Cerrar"

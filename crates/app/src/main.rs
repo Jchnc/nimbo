@@ -1,17 +1,20 @@
-use gpui_kit::*;
+//! Nimbo, a native Google Drive file manager.
 
-struct Shell;
+mod accounts;
+mod actions;
+mod app;
+mod assets;
+mod avatars;
+mod bootstrap;
+mod format;
+mod placeholder;
+mod services;
+mod session;
+mod state;
+mod theme;
+mod ui;
+mod views;
 
-impl Render for Shell {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().bg(rgb(0x111316))
-    }
-}
-
-fn main() {
-    gpui_kit::application().run(|cx| {
-        gpui_kit::init(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Shell))
-            .detach_and_log_err(cx);
-    });
+fn main() -> anyhow::Result<()> {
+    app::run()
 }

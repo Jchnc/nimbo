@@ -172,6 +172,7 @@ files_size = "Files size"
 folders = "Folders"
 files = "Files"
 owner_me = "Me"
+view = "View"
 
 [transfers]
 title = "Transfers"
@@ -269,4 +270,11 @@ open_readme = "Open configuration"
 [dialog.session_expired]
 title = "Session expired"
 text = "The session for {email} has expired. Sign in again to continue."
-sign_in = "Sign in"
+sign_in = "Sign in again"
+
+[dialog.sign_in_failed]
+title = "Could not sign in"
+denied = "Access was declined on the Google consent screen."
+timed_out = "Signing in took too long. Please try again."
+generic = "Something went wrong while signing in. Please try again."
+close = "Close"

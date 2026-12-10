@@ -156,7 +156,9 @@ mod tests {
     #[test]
     fn resolves_system_directories() {
         let dirs = AppDirs::new("dev", "Example", "Sample").unwrap();
-        assert!(dirs.data_dir().to_string_lossy().contains("Sample"));
+        // Linux lowercases the application name in its XDG paths.
+        let data_dir = dirs.data_dir().to_string_lossy().to_lowercase();
+        assert!(data_dir.contains("sample"));
         assert!(dirs.downloads_dir().is_absolute());
     }
 }

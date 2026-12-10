@@ -16,6 +16,7 @@ inv = "#262d37"
 on_inv = "#e2e8ef"
 inv_hover = "#313946"
 overlay = "rgba(14,18,24,0.93)"
+backdrop = "rgba(0,0,0,0.4)"          # dimming behind dialogs
 success = "#4ac26b"
 danger = "#f2726c"
 
